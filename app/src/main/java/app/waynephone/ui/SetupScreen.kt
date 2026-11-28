@@ -214,9 +214,9 @@ fun SetupScreen(
         }
         item {
             StatusRow(
-                "Restart button",
-                if (hasRestart) "Restart in Quick Settings opens the power menu"
-                else "Optional. Accessibility, Installed apps, Wayne Home restart button. If it's blocked, use Open App info above, ⋮, Allow restricted settings first.",
+                "Quick Settings helper",
+                if (hasRestart) "On: Restart, Wi-Fi, mobile data and airplane mode are one tap"
+                else "Optional. Accessibility, Installed apps, Wayne Home restart button. Makes Restart and the Wi-Fi / data / airplane tiles one tap. If it's blocked, use Open App info above, ⋮, Allow restricted settings first.",
                 hasRestart, "Turn on",
             ) { AppLauncher.start(context, PhoneHelp.accessibilitySettings()) }
         }

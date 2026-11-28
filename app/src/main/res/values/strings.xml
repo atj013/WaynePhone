@@ -2,5 +2,5 @@
 <resources>
     <string name="app_name">Wayne Home</string>
     <string name="restart_helper">Wayne Home restart button</string>
-    <string name="restart_helper_description">Lets the Quick Settings page open the power menu so the phone can be restarted with one tap. It does not read or change anything on screen.</string>
+    <string name="restart_helper_description">Lets Wayne Home\'s Quick Settings restart the phone and switch Wi-Fi, mobile data and airplane mode with one tap. It opens the power menu, or taps that one switch in Android\'s own settings panel right after Quick Settings opens it. It doesn\'t read or change anything else.</string>
 </resources>

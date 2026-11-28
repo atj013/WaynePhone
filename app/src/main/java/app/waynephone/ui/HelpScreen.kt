@@ -1,5 +1,6 @@
 package app.waynephone.ui
 
+import android.media.AudioManager
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -22,10 +23,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AirplanemodeActive
-import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.FlashlightOn
 import androidx.compose.material.icons.outlined.NotificationsActive
-import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.outlined.NotificationsOff
+import androidx.compose.material.icons.outlined.SignalCellularAlt
+import androidx.compose.material.icons.outlined.Vibration
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material3.Icon
@@ -53,6 +55,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import app.waynephone.AppLauncher
 import app.waynephone.TileColor
 import app.waynephone.data.PhoneHelp
+import app.waynephone.data.Switchable
 import kotlinx.coroutines.delay
 
 /**
@@ -87,57 +90,53 @@ fun HelpScreen() {
             Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            // Square tiles, two across; Restart spans the last row.
+            // Six square tiles, two across. Each tap toggles (Wi-Fi, data and airplane through the
+            // helper when it's on; otherwise Android's own switch opens).
             TileRow(
                 tile(Icons.Outlined.Wifi, "Wi-Fi",
                     when {
                         !s.wifiOn -> "Off"
                         s.wifiConnected -> "Connected"
-                        else -> "No network"
+                        else -> "On"
                     },
-                    ok = s.wifiOn && s.wifiConnected, action = if (!s.wifiOn) "Turn on" else null,
-                ) { open(PhoneHelp.wifiPanel()) },
-                tile(Icons.Outlined.Public, "Internet",
-                    if (s.internetVia != null) "Working" else "Not working",
-                    ok = s.internetVia != null, action = if (s.internetVia == null) "Fix" else null,
-                ) { open(PhoneHelp.internetPanel()) },
+                    ok = s.wifiOn, action = null,
+                ) { PhoneHelp.flip(context, Switchable.WIFI, ::open); tick++ },
+                tile(Icons.Outlined.SignalCellularAlt, "Mobile data",
+                    if (s.mobileDataOn) "On" else "Off",
+                    // Off only matters when there's no Wi-Fi either.
+                    ok = s.mobileDataOn || s.internetVia != null, action = null,
+                ) { PhoneHelp.flip(context, Switchable.DATA, ::open); tick++ },
             )
             TileRow(
-                tile(Icons.Outlined.NotificationsActive, "Ringer",
-                    if (s.ringerOn) "On" else "Off",
-                    ok = s.ringerOn, action = if (!s.ringerOn) "Turn on" else null,
-                ) {
-                    if (!PhoneHelp.ringerOn(context)) open(PhoneHelp.volumePanel())
-                    tick++
-                },
-                tile(Icons.Outlined.DarkMode, "Do not disturb",
-                    if (s.dndOn) "On" else "Off",
-                    ok = !s.dndOn, action = if (s.dndOn) "Turn off" else null,
-                ) {
-                    if (s.dndOn && !PhoneHelp.dndOff(context)) {
-                        Toast.makeText(context, "This needs to be allowed in Home Screen Configuration first", Toast.LENGTH_LONG).show()
-                    }
-                    tick++
-                },
-            )
-            TileRow(
+                tile(
+                    when (s.ringerMode) {
+                        AudioManager.RINGER_MODE_NORMAL -> Icons.Outlined.NotificationsActive
+                        AudioManager.RINGER_MODE_VIBRATE -> Icons.Outlined.Vibration
+                        else -> Icons.Outlined.NotificationsOff
+                    },
+                    "Ringer",
+                    when (s.ringerMode) {
+                        AudioManager.RINGER_MODE_NORMAL -> "Ring"
+                        AudioManager.RINGER_MODE_VIBRATE -> "Vibrate"
+                        else -> "Off"
+                    },
+                    ok = s.ringerMode != AudioManager.RINGER_MODE_SILENT, action = null,
+                ) { PhoneHelp.cycleRinger(context); tick++ },
                 tile(Icons.Outlined.AirplanemodeActive, "Airplane mode",
                     if (s.airplaneOn) "On" else "Off",
-                    ok = !s.airplaneOn, action = if (s.airplaneOn) "Turn off" else null,
-                ) { open(PhoneHelp.airplaneSettings()) },
+                    ok = !s.airplaneOn, action = null,
+                ) { PhoneHelp.flip(context, Switchable.AIRPLANE, ::open); tick++ },
+            )
+            TileRow(
                 tile(Icons.Outlined.FlashlightOn, "Flashlight",
                     if (torchOn) "On" else "Off",
-                    ok = true, action = if (torchOn) "Turn off" else "Turn on", calmAction = true,
+                    ok = true, action = null,
                 ) {
                     if (PhoneHelp.torch(context, !torchOn)) torchOn = !torchOn
                 },
-            )
-            HelpTile(
-                tile(Icons.Outlined.RestartAlt, "Restart phone", "Fixes most problems", ok = true, action = "Restart", calmAction = true) {
+                tile(Icons.Outlined.RestartAlt, "Restart", "Fixes most issues", ok = true, action = null) {
                     if (!PhoneHelp.showPowerMenu()) restartSteps = !restartSteps
                 },
-                Modifier.fillMaxWidth(),
-                square = false,
             )
             if (restartSteps) {
                 // No restart helper turned on: say how to do it by hand (A54: side key + volume down).

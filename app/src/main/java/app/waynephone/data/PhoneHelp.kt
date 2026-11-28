@@ -20,13 +20,17 @@ data class PhoneStatus(
     /** Some working internet, and over which: "Wi-Fi", "mobile data", or null for none. */
     val internetVia: String?,
     val ringerOn: Boolean,
+    /** AudioManager.RINGER_MODE_NORMAL / VIBRATE / SILENT. */
+    val ringerMode: Int,
+    val mobileDataOn: Boolean,
     val dndOn: Boolean,
     val airplaneOn: Boolean,
 )
 
 /**
  * Reads phone state and fixes what an app is allowed to fix. Android doesn't let apps flip
- * Wi-Fi, mobile data or airplane mode, so those open the system's own pop-up switch instead.
+ * Wi-Fi, mobile data or airplane mode; with the helper on, it opens the system's switch and
+ * taps it ([flip]); without it, the switch just opens for Wayne to tap.
  */
 object PhoneHelp {
 
@@ -50,6 +54,8 @@ object PhoneHelp {
             },
             ringerOn = audio != null && audio.ringerMode == AudioManager.RINGER_MODE_NORMAL &&
                 audio.getStreamVolume(AudioManager.STREAM_RING) > 0,
+            ringerMode = audio?.ringerMode ?: AudioManager.RINGER_MODE_NORMAL,
+            mobileDataOn = Settings.Global.getInt(c.contentResolver, "mobile_data", 1) == 1,
             dndOn = nm != null && nm.currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_ALL &&
                 nm.currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_UNKNOWN,
             airplaneOn = Settings.Global.getInt(c.contentResolver, Settings.Global.AIRPLANE_MODE_ON, 0) == 1,
@@ -71,6 +77,33 @@ object PhoneHelp {
         }
         audio.ringerMode == AudioManager.RINGER_MODE_NORMAL
     }.getOrDefault(false)
+
+    /**
+     * Ring → Vibrate → Off → Ring. Off (silent) needs Do Not Disturb access; without it the cycle
+     * is Ring ↔ Vibrate. Returns the new mode.
+     */
+    fun cycleRinger(c: Context): Int {
+        val audio = c.getSystemService(AudioManager::class.java) ?: return AudioManager.RINGER_MODE_NORMAL
+        val next = when (audio.ringerMode) {
+            AudioManager.RINGER_MODE_NORMAL -> AudioManager.RINGER_MODE_VIBRATE
+            AudioManager.RINGER_MODE_VIBRATE -> if (canControlDnd(c)) AudioManager.RINGER_MODE_SILENT else AudioManager.RINGER_MODE_NORMAL
+            else -> AudioManager.RINGER_MODE_NORMAL
+        }
+        if (next == AudioManager.RINGER_MODE_NORMAL) return if (ringerOn(c)) next else audio.ringerMode
+        runCatching { audio.ringerMode = next }
+        return audio.ringerMode
+    }
+
+    /** Flips Wi-Fi, mobile data or airplane mode (see [RestartHelper.flip]), else opens the switch. */
+    fun flip(c: Context, target: Switchable, open: (Intent) -> Unit) {
+        val intent = when (target) {
+            Switchable.WIFI -> wifiPanel()
+            Switchable.DATA -> internetPanel()
+            Switchable.AIRPLANE -> airplaneSettings()
+        }
+        if (canRestart(c)) RestartHelper.expect(target)
+        open(intent)
+    }
 
     /** Whether family has allowed this app to turn Do Not Disturb off (granted in Setup). */
     fun canControlDnd(c: Context): Boolean =
@@ -108,12 +141,22 @@ object PhoneHelp {
     fun showPowerMenu(): Boolean = RestartHelper.powerMenu()
 }
 
+/** System switches the helper can tap, and words that label each in Settings' panels. */
+enum class Switchable(val words: List<String>) {
+    WIFI(listOf("wi-fi", "wifi", "wlan")),
+    DATA(listOf("mobile data", "cellular data", "data")),
+    AIRPLANE(listOf("airplane", "aeroplane", "flight")),
+}
+
 /**
- * Only job: open Android's power menu so Quick Settings can offer "Restart". Apps can't restart a
- * phone themselves; an accessibility service may show the menu, and Wayne taps Restart there.
- * It reads nothing from the screen.
+ * The helper family turns on in Accessibility. It opens Android's power menu for "Restart", and
+ * right after Quick Settings opens a system switch panel it taps that one switch and closes the
+ * panel, so Wi-Fi, mobile data and airplane mode are one tap for Wayne. It looks at the screen
+ * only for those few seconds, and only for that switch.
  */
 class RestartHelper : AccessibilityService() {
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+
     override fun onServiceConnected() {
         instance = this
     }
@@ -123,11 +166,57 @@ class RestartHelper : AccessibilityService() {
         return super.onUnbind(intent)
     }
 
-    override fun onAccessibilityEvent(event: android.view.accessibility.AccessibilityEvent?) = Unit
+    override fun onAccessibilityEvent(event: android.view.accessibility.AccessibilityEvent?) {
+        val target = pending ?: return
+        if (System.currentTimeMillis() > pendingUntil) { pending = null; return }
+        if (event?.packageName == packageName) return
+        val root = rootInActiveWindow ?: return
+        val node = findSwitch(root, target) ?: return
+        pending = null
+        var n: android.view.accessibility.AccessibilityNodeInfo? = node
+        while (n != null && !n.isClickable) n = n.parent
+        (n ?: node).performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
+        // Close the panel so Wayne lands back on Quick Settings.
+        main.postDelayed({ performGlobalAction(GLOBAL_ACTION_BACK) }, 700)
+    }
+
     override fun onInterrupt() = Unit
+
+    /** The checkable switch whose row mentions [t]; or the only switch on a Wi-Fi panel. */
+    private fun findSwitch(root: android.view.accessibility.AccessibilityNodeInfo, t: Switchable): android.view.accessibility.AccessibilityNodeInfo? {
+        val switches = mutableListOf<android.view.accessibility.AccessibilityNodeInfo>()
+        fun walk(n: android.view.accessibility.AccessibilityNodeInfo?, depth: Int) {
+            if (n == null || depth > 30) return
+            if (n.isCheckable && n.isEnabled) switches += n
+            for (i in 0 until n.childCount) walk(n.getChild(i), depth + 1)
+        }
+        walk(root, 0)
+        fun label(n: android.view.accessibility.AccessibilityNodeInfo): String {
+            val parts = mutableListOf<CharSequence?>(n.text, n.contentDescription)
+            var p = n.parent
+            repeat(2) {
+                p?.let { row -> for (i in 0 until row.childCount) row.getChild(i)?.let { parts += it.text; parts += it.contentDescription } }
+                p = p?.parent
+            }
+            return parts.filterNotNull().joinToString(" ").lowercase()
+        }
+        // Prefer the more specific words first ("mobile data" before "data").
+        t.words.forEach { w -> switches.firstOrNull { label(it).contains(w) }?.let { return it } }
+        return if (t == Switchable.WIFI && switches.size == 1) switches.first() else null
+    }
 
     companion object {
         private var instance: RestartHelper? = null
+        @Volatile private var pending: Switchable? = null
+        @Volatile private var pendingUntil = 0L
+
         fun powerMenu(): Boolean = instance?.performGlobalAction(GLOBAL_ACTION_POWER_DIALOG) == true
+
+        /** Tap [t]'s switch in the next system panel that opens within a few seconds. */
+        fun expect(t: Switchable) {
+            if (instance == null) return
+            pending = t
+            pendingUntil = System.currentTimeMillis() + 6_000
+        }
     }
 }
