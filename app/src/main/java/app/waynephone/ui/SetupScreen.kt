@@ -72,6 +72,7 @@ import app.waynephone.TileKind
 import app.waynephone.Prefs
 import app.waynephone.data.CalendarRepo
 import app.waynephone.data.PhoneHelp
+import app.waynephone.data.HereLocation
 import app.waynephone.data.Place
 import app.waynephone.data.WeatherRepo
 import kotlinx.coroutines.Dispatchers
@@ -93,6 +94,10 @@ fun SetupScreen(
     place: Place?,
     onPlace: (Place?) -> Unit,
     weatherApp: String?,
+    weatherHere: Boolean,
+    onWeatherHere: (Boolean) -> Unit,
+    maxAgeHours: Int,
+    onMaxAgeHours: (Int) -> Unit,
     onWeatherApp: (String?) -> Unit,
     showCalendar: Boolean,
     onShowCalendar: (Boolean) -> Unit,
@@ -211,7 +216,7 @@ fun SetupScreen(
             StatusRow(
                 "Restart button",
                 if (hasRestart) "Restart in Quick Settings opens the power menu"
-                else "Optional. Accessibility, Installed apps, Wayne Home restart button. Without it, Restart shows the button steps.",
+                else "Optional. Accessibility, Installed apps, Wayne Home restart button. If it's blocked, use Open App info above, ⋮, Allow restricted settings first.",
                 hasRestart, "Turn on",
             ) { AppLauncher.start(context, PhoneHelp.accessibilitySettings()) }
         }
@@ -248,6 +253,25 @@ fun SetupScreen(
             }
         }
 
+        item { Section("Hide new messages older than") }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(6 to "6 hours", 12 to "12 hours", 24 to "1 day", 0 to "Never").forEach { (h, label) ->
+                    val on = maxAgeHours == h
+                    OutlinedButton(
+                        onClick = { onMaxAgeHours(h) }, modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.outlinedButtonColors(containerColor = if (on) Palette.Accent else Palette.Bg),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 8.dp),
+                    ) { Text(label, color = if (on) Palette.OnAccent else Palette.Text, fontSize = 14.sp, maxLines = 1) }
+                }
+            }
+        }
+        item {
+            Text(
+                "Messages stay on home until opened, or until the app clears its notification. This also drops ones answered on another device.",
+                color = Palette.Muted, fontSize = 13.sp,
+            )
+        }
         item { Section("Show new messages from") }
         item {
             val candidates = remember(tiles, unreadApps) {
@@ -275,6 +299,26 @@ fun SetupScreen(
         }
 
         item { Section("Weather (next to the clock)") }
+        item {
+            val context = LocalContext.current
+            val askLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> onWeatherHere(ok) }
+            Row(
+                Modifier.fillMaxWidth().background(Palette.Card, RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Use the phone's location", color = Palette.Text, fontSize = 17.sp)
+                    Text(
+                        if (weatherHere) "Weather follows the phone. The town below is the backup." else "Off: weather for the town below.",
+                        color = Palette.Muted, fontSize = 14.sp,
+                    )
+                }
+                Switch(checked = weatherHere, onCheckedChange = { on ->
+                    if (on && !HereLocation.hasPermission(context)) askLocation.launch(android.Manifest.permission.ACCESS_COARSE_LOCATION)
+                    else onWeatherHere(on)
+                })
+            }
+        }
         item { WeatherPicker(place, onPlace) }
         item {
             val context = LocalContext.current

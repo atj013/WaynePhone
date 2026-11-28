@@ -33,6 +33,7 @@ import app.waynephone.data.CalendarRepo
 import app.waynephone.data.Event
 import app.waynephone.data.Unread
 import app.waynephone.data.UnreadStore
+import app.waynephone.data.HereLocation
 import app.waynephone.data.WeatherRepo
 import app.waynephone.ui.AllNewScreen
 import app.waynephone.ui.ClockScreen
@@ -102,7 +103,10 @@ private fun Root(homePresses: Int) {
     var showCalendar by remember { mutableStateOf(Prefs.showCalendar(context)) }
 
     val allUnread by UnreadStore.items.collectAsState()
-    val unread = remember(allUnread, unreadApps) { allUnread.filter { it.pkg in unreadApps } }
+    val unread = remember(allUnread, unreadApps, maxAgeHours, now / MINUTE) {
+        val oldest = if (maxAgeHours > 0) now - maxAgeHours * 60 * MINUTE else 0L
+        allUnread.filter { it.pkg in unreadApps && it.time >= oldest }
+    }
 
     // Calendar: on every return to home and every 5 minutes.
     var resumes by remember { mutableIntStateOf(0) }
@@ -117,12 +121,16 @@ private fun Root(homePresses: Int) {
 
     // Weather: from the saved reading straight away, then at most every 15 minutes.
     var place by remember { mutableStateOf(Prefs.place(context)) }
+    var weatherHere by remember { mutableStateOf(Prefs.weatherHere(context)) }
+    var maxAgeHours by remember { mutableStateOf(Prefs.maxAgeHours(context)) }
     var weatherApp by remember { mutableStateOf(Prefs.weatherApp(context)) }
-    var weather by remember { mutableStateOf(if (place != null) WeatherRepo.cached(context) else null) }
+    var weather by remember { mutableStateOf(if (place != null || weatherHere) WeatherRepo.cached(context) else null) }
     var weatherAt by remember { mutableStateOf(0L) }
-    LaunchedEffect(resumes, now / (15 * MINUTE), place) {
-        val p = place ?: run { weather = null; return@LaunchedEffect }
+    LaunchedEffect(resumes, now / (15 * MINUTE), place, weatherHere) {
         if (System.currentTimeMillis() - weatherAt < 15 * MINUTE) return@LaunchedEffect
+        // Where the phone is (falls back to the chosen town without a location fix).
+        val p = (if (weatherHere) HereLocation.place(context) else null) ?: place
+            ?: run { if (!weatherHere) weather = null; return@LaunchedEffect }
         withContext(Dispatchers.IO) { WeatherRepo.load(p) }?.let {
             weather = it
             weatherAt = System.currentTimeMillis()
@@ -212,6 +220,16 @@ private fun Root(homePresses: Int) {
                         },
                         weatherApp = weatherApp,
                         onWeatherApp = { weatherApp = it; Prefs.setWeatherApp(context, it) },
+                        weatherHere = weatherHere,
+                        onWeatherHere = { on ->
+                            Prefs.setWeatherHere(context, on)
+                            WeatherRepo.clearCache(context)
+                            weather = null
+                            weatherAt = 0L
+                            weatherHere = on
+                        },
+                        maxAgeHours = maxAgeHours,
+                        onMaxAgeHours = { maxAgeHours = it; Prefs.setMaxAgeHours(context, it) },
                         showCalendar = showCalendar,
                         onShowCalendar = { showCalendar = it; Prefs.setShowCalendar(context, it) },
                         onPreviewHelp = { screen = Screen.Help },

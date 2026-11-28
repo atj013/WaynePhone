@@ -43,6 +43,18 @@ object Prefs {
         e.apply()
     }
 
+    /** Weather for wherever the phone is, instead of the town in [place]. */
+    fun weatherHere(c: Context): Boolean = p(c).getBoolean("weatherHere", false)
+    fun setWeatherHere(c: Context, on: Boolean) {
+        p(c).edit().putBoolean("weatherHere", on).apply()
+    }
+
+    /** Hide new-message items older than this many hours (0 = never), e.g. ones already answered elsewhere. */
+    fun maxAgeHours(c: Context): Int = p(c).getInt("maxAgeHours", 24)
+    fun setMaxAgeHours(c: Context, h: Int) {
+        p(c).edit().putInt("maxAgeHours", h).apply()
+    }
+
     /** The app that tapping the weather opens, or null to leave the weather as plain text. */
     fun weatherApp(c: Context): String? = p(c).getString("weatherApp", null)
     fun setWeatherApp(c: Context, pkg: String?) {
