@@ -70,7 +70,10 @@ fun HomeScreen(
     onUnread: (Unread) -> Unit,
     onSeeAll: () -> Unit,
     onEvent: (Event) -> Unit,
+    /** Opens the alarms and timer page. */
     onClockTap: () -> Unit,
+    /** Hidden: seven quick taps on the date open Setup. */
+    onDateTap: () -> Unit,
 ) {
     val groups = remember(unread) { groupUnread(unread) }
     val zone = ZoneId.systemDefault()
@@ -82,7 +85,7 @@ fun HomeScreen(
             .padding(horizontal = 20.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        Clock(now, zone, weather, onClockTap)
+        Clock(now, zone, weather, onClockTap, onDateTap)
         if (groups.isEmpty()) {
             AllCaughtUp()
             // Nothing new: the calendar gets the room instead.
@@ -96,22 +99,24 @@ fun HomeScreen(
 }
 
 @Composable
-private fun Clock(now: Long, zone: ZoneId, weather: Weather?, onTap: () -> Unit) {
-    // Tapping the clock does nothing visible; seven quick taps open Setup (after the PIN).
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onTap)
-            .padding(horizontal = 6.dp),
-    ) {
+private fun Clock(now: Long, zone: ZoneId, weather: Weather?, onClockTap: () -> Unit, onDateTap: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 2.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.weight(1f)) {
+            // The time is a button: alarms and timer.
+            Row(
+                verticalAlignment = Alignment.Bottom,
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .bigTap(RoundedCornerShape(16.dp), Palette.Bg) { onClockTap() }
+                    .padding(horizontal = 4.dp),
+            ) {
                 Text(TimeText.clock(now, zone), color = Palette.Text, fontSize = 68.sp, fontWeight = FontWeight.Bold, lineHeight = 70.sp)
                 Text(
                     TimeText.amPm(now, zone), color = Palette.Soft, fontSize = 26.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(start = 8.dp, bottom = 8.dp),
                 )
             }
+            Spacer(Modifier.weight(1f))
             if (weather != null) {
                 Column(horizontalAlignment = Alignment.End) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -122,7 +127,12 @@ private fun Clock(now: Long, zone: ZoneId, weather: Weather?, onTap: () -> Unit)
                 }
             }
         }
-        Text(TimeText.date(now, zone), color = Palette.Soft, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        Text(
+            TimeText.date(now, zone), color = Palette.Soft, fontSize = 26.sp, fontWeight = FontWeight.Bold,
+            modifier = Modifier
+                .padding(horizontal = 4.dp)
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDateTap),
+        )
     }
 }
 

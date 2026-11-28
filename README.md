@@ -8,11 +8,12 @@ messages and missed calls shown front and center so they don't get lost in the n
 - **Tiles** open one app or a folder of apps. It starts with Phone and Messaging (WhatsApp, Text
   messages); more folders get added in Setup once we know what else Wayne uses.
 - **Nothing new:** a calm "No new messages or calls" line, and the calendar shows the next 3 events.
+- **Tap the time** for big Alarms and Timer buttons (they open Samsung Clock), with the next alarm shown.
 - **Phone help:** Wi-Fi, internet, ringer, Do Not Disturb and airplane mode in plain words.
   Yellow rows are problems; tapping fixes them, or opens Android's own switch where apps aren't
   allowed to (Wi-Fi, data, airplane mode). Also a flashlight and Restart phone.
   How Wayne opens it is still to decide; for now it's under Setup.
-- **Setup (family only):** tap the clock 7 times, then the PIN. Change what tiles open, add
+- **Setup (family only):** tap the date 7 times, then the PIN. Change what tiles open, add
   folders, pick which apps count as "new", turn the calendar on or off.
 
 Kotlin + Jetpack Compose, minSdk 31. Built from the plumbing of
@@ -40,7 +41,7 @@ which wipes Wayne's tile setup.
 ## Setting up Wayne's phone
 
 1. Copy the APK to the phone and open it. Allow "Install unknown apps" for the app you opened it from.
-2. Open **Wayne Home**. Tap the clock 7 times and choose a PIN. This opens Setup.
+2. Open **Wayne Home**. Tap the date (under the clock) 7 times and choose a PIN. This opens Setup.
 3. In Setup, under **Phone setup**:
    - **Make Home**, and pick Wayne Home.
    - **New message alerts → Turn on**. Android 13+ blocks this for sideloaded apps at first. If it

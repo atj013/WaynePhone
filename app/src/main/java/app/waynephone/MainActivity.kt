@@ -35,6 +35,7 @@ import app.waynephone.data.Unread
 import app.waynephone.data.UnreadStore
 import app.waynephone.data.WeatherRepo
 import app.waynephone.ui.AllNewScreen
+import app.waynephone.ui.ClockScreen
 import app.waynephone.ui.FolderScreen
 import app.waynephone.ui.HelpScreen
 import app.waynephone.ui.HomeScreen
@@ -74,11 +75,13 @@ private sealed interface Screen {
     data object Setup : Screen
     /** Phone help (troubleshooting). For now opened from Setup; how Wayne reaches it is still to decide. */
     data object Help : Screen
+    /** Tapping the time: alarms and timer. */
+    data object Clock : Screen
 }
 
 private const val MINUTE = 60_000L
 
-/** Taps on the clock within this many ms that open Setup. */
+/** Quick taps on the date within this many ms that open Setup. */
 private const val SECRET_TAPS = 7
 private const val SECRET_WINDOW_MS = 4_000L
 
@@ -132,7 +135,7 @@ private fun Root(homePresses: Int) {
     LaunchedEffect(homePresses) { screen = Screen.Home }
 
     var taps by remember { mutableStateOf(listOf<Long>()) }
-    val onClockTap = {
+    val onDateTap = {
         val t = System.currentTimeMillis()
         taps = (taps + t).filter { t - it < SECRET_WINDOW_MS }
         if (taps.size >= SECRET_TAPS) {
@@ -176,7 +179,8 @@ private fun Root(homePresses: Int) {
                         onUnread = open,
                         onSeeAll = { screen = Screen.AllNew },
                         onEvent = { e -> AppLauncher.start(context, CalendarRepo.open(e)) },
-                        onClockTap = onClockTap,
+                        onClockTap = { screen = Screen.Clock },
+                        onDateTap = onDateTap,
                     )
                 }
                 is Screen.Folder -> CompositionLocalProvider(LocalDensity provides wayneDensity) {
@@ -196,6 +200,9 @@ private fun Root(homePresses: Int) {
                         },
                         onCancel = { screen = if (s.change) Screen.Setup else Screen.Home },
                     )
+                }
+                Screen.Clock -> CompositionLocalProvider(LocalDensity provides wayneDensity) {
+                    ClockScreen(now, onHome = { screen = Screen.Home })
                 }
                 Screen.Help -> CompositionLocalProvider(LocalDensity provides wayneDensity) {
                     HelpScreen(onHome = { screen = Screen.Home })

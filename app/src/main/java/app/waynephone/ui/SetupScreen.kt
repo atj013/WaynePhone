@@ -143,7 +143,7 @@ fun SetupScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Setup", color = Palette.Text, fontSize = 30.sp, fontWeight = FontWeight.Bold)
-                    Text("For family. Opened by tapping the clock 7 times.", color = Palette.Muted, fontSize = 15.sp)
+                    Text("For family. Opened by tapping the date 7 times.", color = Palette.Muted, fontSize = 15.sp)
                 }
                 Button(onClick = onDone, colors = ButtonDefaults.buttonColors(containerColor = Palette.Text, contentColor = Palette.Bg)) {
                     Text("Done", fontSize = 18.sp, fontWeight = FontWeight.Bold)
