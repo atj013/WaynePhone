@@ -4,6 +4,7 @@ import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -86,63 +87,58 @@ fun HelpScreen() {
             Modifier.weight(1f).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            HelpRow(
-                Icons.Outlined.Wifi, "Wi-Fi",
-                when {
-                    !s.wifiOn -> "Off"
-                    s.wifiConnected -> "On and connected"
-                    else -> "On, but not connected"
+            // Square tiles, two across; Restart spans the last row.
+            TileRow(
+                tile(Icons.Outlined.Wifi, "Wi-Fi",
+                    when {
+                        !s.wifiOn -> "Off"
+                        s.wifiConnected -> "Connected"
+                        else -> "Not connected"
+                    },
+                    ok = s.wifiOn && s.wifiConnected, action = if (!s.wifiOn) "Turn on" else null,
+                ) { open(PhoneHelp.wifiPanel()) },
+                tile(Icons.Outlined.Public, "Internet",
+                    s.internetVia?.let { "Working on $it" } ?: "Not working",
+                    ok = s.internetVia != null, action = if (s.internetVia == null) "Fix" else null,
+                ) { open(PhoneHelp.internetPanel()) },
+            )
+            TileRow(
+                tile(Icons.Outlined.NotificationsActive, "Ringer",
+                    if (s.ringerOn) "On" else "Off. Calls won't ring",
+                    ok = s.ringerOn, action = if (!s.ringerOn) "Turn on" else null,
+                ) {
+                    if (!PhoneHelp.ringerOn(context)) open(PhoneHelp.volumePanel())
+                    tick++
                 },
-                ok = s.wifiOn && s.wifiConnected, action = if (!s.wifiOn) "Turn on" else null,
-            ) { open(PhoneHelp.wifiPanel()) }
-
-            HelpRow(
-                Icons.Outlined.Public, "Internet",
-                s.internetVia?.let { "Working on $it" } ?: "Not working",
-                ok = s.internetVia != null, action = if (s.internetVia == null) "Fix" else null,
-            ) { open(PhoneHelp.internetPanel()) }
-
-            HelpRow(
-                Icons.Outlined.NotificationsActive, "Ringer",
-                if (s.ringerOn) "On" else "Off. Calls won't ring",
-                ok = s.ringerOn, action = if (!s.ringerOn) "Turn on" else null,
-            ) {
-                if (!PhoneHelp.ringerOn(context)) open(PhoneHelp.volumePanel())
-                tick++
-            }
-
-            HelpRow(
-                Icons.Outlined.DarkMode, "Do not disturb",
-                if (s.dndOn) "On. Calls may be silent" else "Off",
-                ok = !s.dndOn, action = if (s.dndOn) "Turn off" else null,
-            ) {
-                if (s.dndOn && !PhoneHelp.dndOff(context)) {
-                    Toast.makeText(context, "This needs to be allowed in Home Screen Configuration first", Toast.LENGTH_LONG).show()
-                }
-                tick++
-            }
-
-            HelpRow(
-                Icons.Outlined.AirplanemodeActive, "Airplane mode",
-                if (s.airplaneOn) "On. No calls or texts" else "Off",
-                ok = !s.airplaneOn, action = if (s.airplaneOn) "Turn off" else null,
-            ) { open(PhoneHelp.airplaneSettings()) }
-
-            HelpRow(
-                Icons.Outlined.FlashlightOn, "Flashlight",
-                if (torchOn) "On" else "Off",
-                ok = true, action = if (torchOn) "Turn off" else "Turn on", calmAction = true,
-            ) {
-                if (PhoneHelp.torch(context, !torchOn)) torchOn = !torchOn
-            }
-
-            HelpRow(
-                Icons.Outlined.RestartAlt, "Restart phone",
-                "Fixes most odd problems",
-                ok = true, action = "Restart", calmAction = true,
-            ) {
-                if (!PhoneHelp.showPowerMenu()) restartSteps = !restartSteps
-            }
+                tile(Icons.Outlined.DarkMode, "Do not disturb",
+                    if (s.dndOn) "On. Calls may be silent" else "Off",
+                    ok = !s.dndOn, action = if (s.dndOn) "Turn off" else null,
+                ) {
+                    if (s.dndOn && !PhoneHelp.dndOff(context)) {
+                        Toast.makeText(context, "This needs to be allowed in Home Screen Configuration first", Toast.LENGTH_LONG).show()
+                    }
+                    tick++
+                },
+            )
+            TileRow(
+                tile(Icons.Outlined.AirplanemodeActive, "Airplane mode",
+                    if (s.airplaneOn) "On. No calls or texts" else "Off",
+                    ok = !s.airplaneOn, action = if (s.airplaneOn) "Turn off" else null,
+                ) { open(PhoneHelp.airplaneSettings()) },
+                tile(Icons.Outlined.FlashlightOn, "Flashlight",
+                    if (torchOn) "On" else "Off",
+                    ok = true, action = if (torchOn) "Turn off" else "Turn on", calmAction = true,
+                ) {
+                    if (PhoneHelp.torch(context, !torchOn)) torchOn = !torchOn
+                },
+            )
+            HelpTile(
+                tile(Icons.Outlined.RestartAlt, "Restart phone", "Fixes most odd problems", ok = true, action = "Restart", calmAction = true) {
+                    if (!PhoneHelp.showPowerMenu()) restartSteps = !restartSteps
+                },
+                Modifier.fillMaxWidth(),
+                square = false,
+            )
             if (restartSteps) {
                 // No restart helper turned on: say how to do it by hand (A54: side key + volume down).
                 Column(
@@ -159,47 +155,72 @@ fun HelpScreen() {
     }
 }
 
+/** What one Quick Settings tile shows and does. */
+private class HelpItem(
+    val icon: ImageVector, val title: String, val state: String, val ok: Boolean,
+    val action: String?, val calmAction: Boolean, val onTap: () -> Unit,
+)
+
+/** [calmAction]: a grey button rather than a yellow "fix this" one (flashlight, restart). */
+private fun tile(
+    icon: ImageVector, title: String, state: String, ok: Boolean, action: String?,
+    calmAction: Boolean = false, onTap: () -> Unit,
+) = HelpItem(icon, title, state, ok, action, calmAction, onTap)
+
 @Composable
-private fun HelpRow(
-    icon: ImageVector,
-    title: String,
-    state: String,
-    ok: Boolean,
-    action: String?,
-    /** A grey button rather than a yellow "fix this" one (the flashlight). */
-    calmAction: Boolean = false,
-    onTap: () -> Unit,
-) {
-    val shape = RoundedCornerShape(20.dp)
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = 72.dp)
-            .bigTap(shape, if (ok) Palette.Card else Palette.AccentBg, border = if (ok) Palette.CardBorder else Palette.Accent) { onTap() }
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        Icon(icon, contentDescription = null, tint = if (ok) Palette.Blue else Palette.Accent, modifier = Modifier.size(32.dp))
-        Column(Modifier.weight(1f)) {
-            Text(title, color = Palette.Text, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+private fun TileRow(left: HelpItem, right: HelpItem) {
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        HelpTile(left, Modifier.weight(1f))
+        HelpTile(right, Modifier.weight(1f))
+    }
+}
+
+/** Yellow when something needs fixing. Square in the grid; [square] false for the wide Restart row. */
+@Composable
+private fun HelpTile(item: HelpItem, modifier: Modifier, square: Boolean = true) {
+    val shape = RoundedCornerShape(22.dp)
+    val ok = item.ok
+    val base = modifier
+        .then(if (square) Modifier.aspectRatio(0.85f) else Modifier.heightIn(min = 88.dp))
+        .bigTap(shape, if (ok) Palette.Card else Palette.AccentBg, border = if (ok) Palette.CardBorder else Palette.Accent) { item.onTap() }
+        .padding(14.dp)
+    val chip: @Composable () -> Unit = {
+        if (item.action != null) {
+            Text(
+                item.action,
+                color = if (item.calmAction) Palette.Text else Palette.OnAccent,
+                fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                modifier = Modifier
+                    .background(if (item.calmAction) Palette.CardBorder else Palette.Accent, RoundedCornerShape(12.dp))
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+            )
+        }
+    }
+    val icon: @Composable () -> Unit = {
+        Icon(item.icon, contentDescription = null, tint = if (ok) Palette.Blue else Palette.Accent, modifier = Modifier.size(34.dp))
+    }
+    val words: @Composable () -> Unit = {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(item.title, color = Palette.Text, fontSize = 23.sp, fontWeight = FontWeight.Bold, lineHeight = 25.sp, maxLines = 2)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(10.dp).background(if (ok) Palette.tile(TileColor.GREEN).ink else Palette.Accent, CircleShape))
                 Text(
-                    state, color = if (ok) Palette.Soft else Palette.Accent, fontSize = 18.sp,
+                    item.state, color = if (ok) Palette.Soft else Palette.Accent, fontSize = 18.sp, lineHeight = 21.sp,
                     modifier = Modifier.padding(start = 6.dp), maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
             }
         }
-        if (action != null) {
-            Text(
-                action,
-                color = if (calmAction) Palette.Text else Palette.OnAccent,
-                fontSize = 18.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier
-                    .background(if (calmAction) Palette.CardBorder else Palette.Accent, RoundedCornerShape(12.dp))
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-            )
+    }
+    if (square) {
+        Column(base, verticalArrangement = Arrangement.SpaceBetween) {
+            icon()
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { words(); chip() }
+        }
+    } else {
+        Row(base, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            icon()
+            Box(Modifier.weight(1f)) { words() }
+            chip()
         }
     }
 }
