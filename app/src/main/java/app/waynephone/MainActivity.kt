@@ -73,7 +73,7 @@ private sealed interface Screen {
     /** [change]: choosing a new PIN from Setup rather than unlocking. */
     data class Pin(val change: Boolean) : Screen
     data object Setup : Screen
-    /** Phone help (troubleshooting). For now opened from Setup; how Wayne reaches it is still to decide. */
+    /** Quick Settings (troubleshooting). For now opened from Setup; how Wayne reaches it is still to decide. */
     data object Help : Screen
     /** Tapping the time: alarms and timer. */
     data object Clock : Screen

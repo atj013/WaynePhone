@@ -109,7 +109,7 @@ object PhoneHelp {
 }
 
 /**
- * Only job: open Android's power menu so Phone help can offer "Restart". Apps can't restart a
+ * Only job: open Android's power menu so Quick Settings can offer "Restart". Apps can't restart a
  * phone themselves; an accessibility service may show the menu, and Wayne taps Restart there.
  * It reads nothing from the screen.
  */

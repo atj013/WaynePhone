@@ -7,7 +7,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Quick timers: start a timer in the clock app without opening it. -->
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
-    <!-- Phone help: show Wi-Fi / internet state, and turn Do Not Disturb off (once family allows it). -->
+    <!-- Quick Settings: show Wi-Fi / internet state, and turn Do Not Disturb off (once family allows it). -->
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
@@ -65,7 +65,7 @@
             </intent-filter>
         </service>
 
-        <!-- Phone help's "Restart phone": opens the power menu. Turned on by family in Android settings. -->
+        <!-- Quick Settings' "Restart phone": opens the power menu. Turned on by family in Android settings. -->
         <service
             android:name=".data.RestartHelper"
             android:exported="false"

@@ -52,7 +52,7 @@ import app.waynephone.data.PhoneHelp
 import kotlinx.coroutines.delay
 
 /**
- * "Phone help": the usual reasons a phone seems broken, each in plain words. Yellow rows are
+ * "Quick Settings": the usual reasons a phone seems broken, each in plain words. Yellow rows are
  * problems; tapping one fixes it, or opens Android's own switch where an app isn't allowed to.
  */
 @Composable
@@ -79,7 +79,7 @@ fun HelpScreen() {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Column(Modifier.padding(horizontal = 6.dp)) {
-            Text("Phone help", color = Palette.Text, fontSize = 40.sp, fontWeight = FontWeight.Bold)
+            Text("Quick Settings", color = Palette.Text, fontSize = 40.sp, fontWeight = FontWeight.Bold)
             Text("Yellow means something to fix. Tap it.", color = Palette.Soft, fontSize = 20.sp)
         }
         Column(

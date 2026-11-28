@@ -17,7 +17,7 @@ calls and texts. The #1 job: he must not miss texts or calls.
 ## Where things live
 - `Tiles.kt` tile model + JSON, `Prefs.kt` on-phone settings, `Defaults.kt` first-run tiles.
 - `data/UnreadListener.kt` turns message and missed-call notifications into home-screen items.
-- `data/PhoneHelp.kt` phone state + fixes for the Phone help page (`ui/HelpScreen.kt`).
+- `data/PhoneHelp.kt` phone state + fixes for the Quick Settings page (`ui/HelpScreen.kt`).
 - `ui/`: HomeScreen, FolderScreen (+ AllNewScreen), HelpScreen, PinScreen, SetupScreen, Palette.
 
 ## Commands

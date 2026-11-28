@@ -190,14 +190,14 @@ fun SetupScreen(
         item {
             StatusRow(
                 "Do not disturb control",
-                if (hasDnd) "Phone help can turn Do Not Disturb off" else "Lets Phone help turn Do Not Disturb off",
+                if (hasDnd) "Quick Settings can turn Do Not Disturb off" else "Lets Quick Settings turn Do Not Disturb off",
                 hasDnd, "Allow",
             ) { AppLauncher.start(context, PhoneHelp.dndAccessSettings()) }
         }
         item {
             StatusRow(
                 "Restart button",
-                if (hasRestart) "Phone help's Restart opens the power menu"
+                if (hasRestart) "Quick Settings' Restart opens the power menu"
                 else "Optional. Accessibility, Installed apps, Wayne Home restart button. Without it, Restart shows the button steps.",
                 hasRestart, "Turn on",
             ) { AppLauncher.start(context, PhoneHelp.accessibilitySettings()) }
@@ -264,9 +264,9 @@ fun SetupScreen(
         item { Section("Weather (next to the clock)") }
         item { WeatherPicker(place, onPlace) }
 
-        item { Section("Phone help page") }
+        item { Section("Quick Settings page") }
         item {
-            OutlinedButton(onClick = onPreviewHelp, modifier = Modifier.fillMaxWidth()) { Text("Open Phone help to try it", color = Palette.Text) }
+            OutlinedButton(onClick = onPreviewHelp, modifier = Modifier.fillMaxWidth()) { Text("Open Quick Settings to try it", color = Palette.Text) }
         }
 
         item { Section("Home screen") }

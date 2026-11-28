@@ -9,7 +9,7 @@ messages and missed calls shown front and center so they don't get lost in the n
   messages); more folders get added in Setup once we know what else Wayne uses.
 - **Nothing new:** a calm "No new messages or calls" line, and the calendar shows the next 3 events.
 - **Tap the time** for big Alarms and Timer buttons (they open Samsung Clock), with the next alarm shown.
-- **Phone help:** Wi-Fi, internet, ringer, Do Not Disturb and airplane mode in plain words.
+- **Quick Settings:** Wi-Fi, internet, ringer, Do Not Disturb and airplane mode in plain words.
   Yellow rows are problems; tapping fixes them, or opens Android's own switch where apps aren't
   allowed to (Wi-Fi, data, airplane mode). Also a flashlight and Restart phone.
   How Wayne opens it is still to decide; for now it's under Setup.
@@ -48,7 +48,7 @@ which wipes Wayne's tile setup.
      says "Restricted setting", tap **Open App info**, then the **⋮** menu → **Allow restricted
      settings**, and try **Turn on** again.
    - **Calendar → Allow**.
-   - **Do not disturb control → Allow** (lets Phone help turn Do Not Disturb off).
+   - **Do not disturb control → Allow** (lets Quick Settings turn Do Not Disturb off).
    - Optional: **Restart button → Turn on**, then Installed apps → Wayne Home restart button.
      This lets Restart open the power menu (it may also need "Allow restricted settings").
      Without it, Restart shows the side-button steps instead.
