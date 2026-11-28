@@ -10,10 +10,13 @@ enum class TileKind {
 
     /** Opens a full-screen folder listing several apps (e.g. "Messaging"). */
     FOLDER,
+
+    /** Opens WaynePhone's own Quick Settings page (ringer, Wi-Fi, restart...). */
+    SETTINGS,
 }
 
 /** The picture on a tile. Drawn by ui/Icons.kt. */
-enum class TileIcon { PHONE, CHAT, CAMERA, PHOTO, VIDEO, MUSIC, WEB, MAIL, STAR, APPS }
+enum class TileIcon { PHONE, CHAT, CAMERA, PHOTO, VIDEO, MUSIC, WEB, MAIL, STAR, APPS, SETTINGS }
 
 /** A tile's colour family. The actual colours are in ui/Palette.kt. */
 enum class TileColor { GREEN, BLUE, PURPLE, ORANGE, TEAL, PINK }

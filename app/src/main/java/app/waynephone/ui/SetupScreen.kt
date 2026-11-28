@@ -219,7 +219,7 @@ fun SetupScreen(
             StatusRow(
                 "Quick Settings helper",
                 if (hasRestart) "On: Restart, Wi-Fi, mobile data and airplane mode are one tap"
-                else "Optional. Accessibility, Installed apps, Wayne Home restart button. Makes Restart and the Wi-Fi / data / airplane tiles one tap. If it's blocked, use Open App info above, ⋮, Allow restricted settings first.",
+                else "Optional. Accessibility, Installed apps, WayneUI restart button. Makes Restart and the Wi-Fi / data / airplane tiles one tap. If it's blocked, use Open App info above, ⋮, Allow restricted settings first.",
                 hasRestart, "Turn on",
             ) { AppLauncher.start(context, PhoneHelp.accessibilitySettings()) }
         }
@@ -380,6 +380,7 @@ private fun <T> List<T>.move(from: Int, to: Int): List<T> {
 }
 
 private fun describe(context: android.content.Context, t: Tile): String = when {
+    t.kind == TileKind.SETTINGS -> "Opens Quick Settings"
     t.packages.isEmpty() -> "Not set up yet"
     t.kind == TileKind.APP -> "Opens " + AppLauncher.label(context, t.packages.first())
     else -> "Folder: " + t.packages.joinToString(", ") { AppLauncher.label(context, it) }
@@ -452,6 +453,12 @@ private fun TileEditor(tile: Tile, isNew: Boolean, onSave: (Tile) -> Unit, onDel
             )
             FilterChip(selected = t.kind == TileKind.FOLDER, onClick = { t = t.copy(kind = TileKind.FOLDER) }, label = { Text("Folder of apps") })
         }
+        FilterChip(
+            selected = t.kind == TileKind.SETTINGS,
+            onClick = { t = t.copy(kind = TileKind.SETTINGS, packages = emptyList()) },
+            label = { Text("Opens Quick Settings") },
+        )
+        if (t.kind != TileKind.SETTINGS) {
         Column(Modifier.fillMaxWidth().background(Palette.Card, RoundedCornerShape(14.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (t.packages.isEmpty()) Text("No app chosen yet", color = Palette.Muted, fontSize = 16.sp)
             t.packages.forEach { pkg ->
@@ -475,6 +482,7 @@ private fun TileEditor(tile: Tile, isNew: Boolean, onSave: (Tile) -> Unit, onDel
                     color = Palette.Text,
                 )
             }
+        }
         }
 
         Text("Picture", color = Palette.Muted, fontSize = 16.sp, fontWeight = FontWeight.Bold)

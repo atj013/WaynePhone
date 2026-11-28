@@ -31,6 +31,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
@@ -65,7 +66,7 @@ private val STEPS = listOf(1, 2, 3, 5, 10, 15, 20, 25, 30, 45, 60, 90, 120)
  * shares them, otherwise the next one) and starts timers in the clock app.
  */
 @Composable
-fun ClockScreen(now: Long) {
+fun ClockScreen(now: Long, onHome: () -> Unit = {}) {
     val context = LocalContext.current
     val zone = ZoneId.systemDefault()
     val alarms = remember(now / 60_000) { Alarms.upcoming(context, now) }
@@ -75,6 +76,8 @@ fun ClockScreen(now: Long) {
     // The countdown ticks every second while this page is open.
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { nowMs = System.currentTimeMillis(); delay(1_000L - nowMs % 1_000L) } }
+    // Just started a timer: a big confirmation, then back to home.
+    var started by remember { mutableStateOf<Long?>(null) }
 
     fun open(action: String) {
         if (!AppLauncher.start(context, Intent(action))) AppLauncher.launch(context, SAMSUNG_CLOCK)
@@ -89,7 +92,7 @@ fun ClockScreen(now: Long) {
             val end = System.currentTimeMillis() + minutes * 60_000L
             Prefs.setTimerEnd(context, end)
             timerEnd = end
-            Toast.makeText(context, "Timer set for ${label(minutes)}", Toast.LENGTH_LONG).show()
+            started = end
         } else {
             open(AlarmClock.ACTION_SHOW_TIMERS)
         }
@@ -97,6 +100,20 @@ fun ClockScreen(now: Long) {
 
     val orange = Palette.tile(TileColor.ORANGE)
     val teal = Palette.tile(TileColor.TEAL)
+
+    started?.let { end ->
+        LaunchedEffect(end) { delay(2_500); started = null; onHome() }
+        Column(
+            Modifier.fillMaxSize().background(Palette.Bg).systemBarsPadding().padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Icon(Icons.Outlined.Timer, contentDescription = null, tint = teal.ink, modifier = Modifier.size(96.dp))
+            Text("Timer started", color = Palette.Text, fontSize = 44.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+            Text("Goes off at ${TimeText.time(end, zone)}", color = Palette.Soft, fontSize = 28.sp, textAlign = TextAlign.Center)
+        }
+        return
+    }
 
     Column(
         Modifier
@@ -131,7 +148,7 @@ fun ClockScreen(now: Long) {
         Panel("Timer", Icons.Outlined.Timer, teal.ink, Palette.TimerPanel, Palette.TimerPanelLine) {
             // The clock app's timer (from its notification), else one started here that hasn't gone off.
             val t = clockTimer
-            val endsAt = t?.endsAt ?: timerEnd.takeIf { t == null && it > nowMs }
+            val endsAt = t?.endsAt ?: timerEnd.takeIf { it > nowMs && t?.paused != true }
             if (t != null || endsAt != null) {
                 Column(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(

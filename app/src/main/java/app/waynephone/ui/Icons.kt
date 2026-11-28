@@ -10,6 +10,7 @@ import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Photo
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material.icons.outlined.AcUnit
@@ -33,6 +34,7 @@ fun TileIcon.vector(): ImageVector = when (this) {
     TileIcon.MAIL -> Icons.Outlined.Email
     TileIcon.STAR -> Icons.Outlined.StarOutline
     TileIcon.APPS -> Icons.Outlined.Apps
+    TileIcon.SETTINGS -> Icons.Outlined.Tune
 }
 
 fun Sky.vector(): ImageVector = when (this) {

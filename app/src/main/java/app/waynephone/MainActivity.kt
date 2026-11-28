@@ -191,6 +191,7 @@ private fun Root(homePresses: Int) {
                         onTile = { t ->
                             when {
                                 t.kind == TileKind.FOLDER -> screen = Screen.Folder(t.id)
+                                t.kind == TileKind.SETTINGS -> screen = Screen.Help
                                 t.packages.isNotEmpty() -> AppLauncher.launch(context, t.packages.first())
                             }
                         },
@@ -213,7 +214,7 @@ private fun Root(homePresses: Int) {
                     AllNewScreen(now, unread, onOpen = open)
                 }
                 Screen.Clock -> CompositionLocalProvider(LocalDensity provides wayneDensity) {
-                    ClockScreen(now)
+                    ClockScreen(now, onHome = { screen = Screen.Home })
                 }
                 Screen.Help -> CompositionLocalProvider(LocalDensity provides wayneDensity) {
                     HelpScreen()

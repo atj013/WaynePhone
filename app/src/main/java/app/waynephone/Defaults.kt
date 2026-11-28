@@ -35,6 +35,16 @@ object Defaults {
         )
     }
 
+    fun quickSettingsTile() = Tile("quick-settings", "Settings", TileKind.SETTINGS, emptyList(), TileIcon.SETTINGS, TileColor.ORANGE)
+
+    /** Adds a Quick Settings tile where an unused tile is, else first. No change if one exists. */
+    fun addQuickSettings(tiles: List<Tile>): List<Tile> {
+        if (tiles.any { it.kind == TileKind.SETTINGS }) return tiles
+        val empty = tiles.indexOfFirst { it.packages.isEmpty() }
+        return if (empty >= 0) tiles.toMutableList().apply { set(empty, quickSettingsTile()) }
+        else listOf(quickSettingsTile()) + tiles
+    }
+
     fun unreadApps(c: Context): Set<String> = setOf(
         WHATSAPP, MESSENGER, sms(c), dialer(c), SAMSUNG_DIALER, SAMSUNG_MESSAGES, GOOGLE_DIALER, GOOGLE_MESSAGES,
     )

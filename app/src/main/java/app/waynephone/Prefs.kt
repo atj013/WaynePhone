@@ -6,8 +6,15 @@ import android.content.Context
 object Prefs {
     private fun p(c: Context) = c.getSharedPreferences("wayne", Context.MODE_PRIVATE)
 
-    fun tiles(c: Context): List<Tile> =
-        TileCodec.decode(p(c).getString("tiles", null)) ?: Defaults.tiles(c).also { saveTiles(c, it) }
+    fun tiles(c: Context): List<Tile> {
+        val tiles = TileCodec.decode(p(c).getString("tiles", null)) ?: Defaults.tiles(c).also { saveTiles(c, it) }
+        if (p(c).getBoolean("qsTileAdded", false)) return tiles
+        // Once: give home a Quick Settings tile, in an unused (not set up) tile's place, else on top.
+        val withQs = Defaults.addQuickSettings(tiles)
+        saveTiles(c, withQs)
+        p(c).edit().putBoolean("qsTileAdded", true).apply()
+        return withQs
+    }
 
     fun saveTiles(c: Context, tiles: List<Tile>) {
         p(c).edit().putString("tiles", TileCodec.encode(tiles)).apply()
