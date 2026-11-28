@@ -103,6 +103,7 @@ private fun Root(homePresses: Int) {
     var showCalendar by remember { mutableStateOf(Prefs.showCalendar(context)) }
 
     val allUnread by UnreadStore.items.collectAsState()
+    var maxAgeHours by remember { mutableStateOf(Prefs.maxAgeHours(context)) }
     val unread = remember(allUnread, unreadApps, maxAgeHours, now / MINUTE) {
         val oldest = if (maxAgeHours > 0) now - maxAgeHours * 60 * MINUTE else 0L
         allUnread.filter { it.pkg in unreadApps && it.time >= oldest }
@@ -122,7 +123,6 @@ private fun Root(homePresses: Int) {
     // Weather: from the saved reading straight away, then at most every 15 minutes.
     var place by remember { mutableStateOf(Prefs.place(context)) }
     var weatherHere by remember { mutableStateOf(Prefs.weatherHere(context)) }
-    var maxAgeHours by remember { mutableStateOf(Prefs.maxAgeHours(context)) }
     var weatherApp by remember { mutableStateOf(Prefs.weatherApp(context)) }
     var weather by remember { mutableStateOf(if (place != null || weatherHere) WeatherRepo.cached(context) else null) }
     var weatherAt by remember { mutableStateOf(0L) }
