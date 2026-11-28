@@ -31,7 +31,7 @@ class TimeTextTest {
         // All-day events are stored at UTC midnight.
         val sundayAllDay = LocalDate.of(2026, 11, 29).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
         assertEquals("Sunday", TimeText.event(sundayAllDay, true, now, zone))
-        assertEquals("Dec 10", TimeText.event(at(2026, 12, 10, 9), false, now, zone))
+        assertEquals("Dec 10 9 AM", TimeText.event(at(2026, 12, 10, 9), false, now, zone))
     }
 
     @Test fun clockAndDate() {
