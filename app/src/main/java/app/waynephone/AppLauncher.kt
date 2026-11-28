@@ -56,7 +56,7 @@ object AppLauncher {
             runCatching { la(c).startMainActivity(info.componentName, info.user, null, null) }
                 .onSuccess { return true }
         }
-        Toast.makeText(c, "Couldn't open that. Ask family to check Setup.", Toast.LENGTH_LONG).show()
+        Toast.makeText(c, "Couldn't open that. Check the tile in Home Screen Configuration.", Toast.LENGTH_LONG).show()
         return false
     }
 

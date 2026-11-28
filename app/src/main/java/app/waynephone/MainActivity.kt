@@ -40,7 +40,6 @@ import app.waynephone.ui.FolderScreen
 import app.waynephone.ui.HelpScreen
 import app.waynephone.ui.HomeScreen
 import app.waynephone.ui.Palette
-import app.waynephone.ui.PinScreen
 import app.waynephone.ui.SetupScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -70,8 +69,6 @@ private sealed interface Screen {
     data object Home : Screen
     data class Folder(val tileId: String) : Screen
     data object AllNew : Screen
-    /** [change]: choosing a new PIN from Setup rather than unlocking. */
-    data class Pin(val change: Boolean) : Screen
     data object Setup : Screen
     /** Quick Settings (troubleshooting). For now opened from Setup; how Wayne reaches it is still to decide. */
     data object Help : Screen
@@ -110,7 +107,7 @@ private fun Root(homePresses: Int) {
     // Calendar: on every return to home and every 5 minutes.
     var resumes by remember { mutableIntStateOf(0) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { resumes++ }
-    // Leaving for another app: next time, start from home (not a folder or the PIN pad).
+    // Leaving for another app: next time, start from home (not a folder).
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { if (screen != Screen.Setup && screen != Screen.Help) screen = Screen.Home }
     var events by remember { mutableStateOf<List<Event>>(emptyList()) }
     var calendarGrants by remember { mutableIntStateOf(0) }
@@ -141,7 +138,7 @@ private fun Root(homePresses: Int) {
         taps = (taps + t).filter { t - it < SECRET_WINDOW_MS }
         if (taps.size >= SECRET_TAPS) {
             taps = emptyList()
-            screen = Screen.Pin(change = false)
+            screen = Screen.Setup
         }
     }
 
@@ -193,16 +190,6 @@ private fun Root(homePresses: Int) {
                 Screen.AllNew -> CompositionLocalProvider(LocalDensity provides wayneDensity) {
                     AllNewScreen(now, unread, onOpen = open)
                 }
-                is Screen.Pin -> CompositionLocalProvider(LocalDensity provides wayneDensity) {
-                    PinScreen(
-                        existing = if (s.change) null else Prefs.pin(context),
-                        onUnlocked = { newPin ->
-                            if (newPin != null) Prefs.setPin(context, newPin)
-                            screen = Screen.Setup
-                        },
-                        onCancel = { screen = if (s.change) Screen.Setup else Screen.Home },
-                    )
-                }
                 Screen.Clock -> CompositionLocalProvider(LocalDensity provides wayneDensity) {
                     ClockScreen(now)
                 }
@@ -227,7 +214,6 @@ private fun Root(homePresses: Int) {
                         onWeatherApp = { weatherApp = it; Prefs.setWeatherApp(context, it) },
                         showCalendar = showCalendar,
                         onShowCalendar = { showCalendar = it; Prefs.setShowCalendar(context, it) },
-                        onChangePin = { screen = Screen.Pin(change = true) },
                         onPreviewHelp = { screen = Screen.Help },
                         onCalendarGranted = { calendarGrants++ },
                         onDone = { screen = Screen.Home },

@@ -117,7 +117,7 @@ fun HelpScreen() {
                 ok = !s.dndOn, action = if (s.dndOn) "Turn off" else null,
             ) {
                 if (s.dndOn && !PhoneHelp.dndOff(context)) {
-                    Toast.makeText(context, "Ask family to allow this in Setup", Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, "This needs to be allowed in Home Screen Configuration first", Toast.LENGTH_LONG).show()
                 }
                 tick++
             }

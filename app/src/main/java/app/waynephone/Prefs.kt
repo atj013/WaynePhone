@@ -54,10 +54,4 @@ object Prefs {
     fun setTimerEnd(c: Context, at: Long) {
         p(c).edit().putLong("timerEnd", at).apply()
     }
-
-    /** The Setup PIN, or null before one has been chosen. */
-    fun pin(c: Context): String? = p(c).getString("pin", null)
-    fun setPin(c: Context, pin: String) {
-        p(c).edit().putString("pin", pin).apply()
-    }
 }

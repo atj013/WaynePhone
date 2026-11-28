@@ -81,8 +81,8 @@ import app.waynephone.data.UnreadStore
 import java.util.UUID
 
 /**
- * Family-only settings: what each tile opens, folders, which apps count as "new", the calendar
- * and the PIN. Sized for normal eyes; Wayne only sees it if he gets past the PIN.
+ * Home Screen Configuration: what each tile opens, folders, which apps count as "new", weather
+ * and the calendar. Sized for normal eyes; opened by tapping the date 7 times.
  */
 @Composable
 fun SetupScreen(
@@ -96,7 +96,6 @@ fun SetupScreen(
     onWeatherApp: (String?) -> Unit,
     showCalendar: Boolean,
     onShowCalendar: (Boolean) -> Unit,
-    onChangePin: () -> Unit,
     onPreviewHelp: () -> Unit,
     onCalendarGranted: () -> Unit,
     onDone: () -> Unit,
@@ -155,8 +154,8 @@ fun SetupScreen(
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Setup", color = Palette.Text, fontSize = 30.sp, fontWeight = FontWeight.Bold)
-                    Text("For family. Opened by tapping the date 7 times.", color = Palette.Muted, fontSize = 15.sp)
+                    Text("Home Screen Configuration", color = Palette.Text, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                    Text("Opened by tapping the date 7 times.", color = Palette.Muted, fontSize = 15.sp)
                 }
                 Button(onClick = onDone, colors = ButtonDefaults.buttonColors(containerColor = Palette.Text, contentColor = Palette.Bg)) {
                     Text("Done", fontSize = 18.sp, fontWeight = FontWeight.Bold)
@@ -305,9 +304,6 @@ fun SetupScreen(
                 Text("Show calendar", color = Palette.Text, fontSize = 17.sp, modifier = Modifier.weight(1f))
                 Switch(checked = showCalendar, onCheckedChange = onShowCalendar)
             }
-        }
-        item {
-            OutlinedButton(onClick = onChangePin, modifier = Modifier.fillMaxWidth()) { Text("Change PIN", color = Palette.Text) }
         }
         item {
             Text("Version ${BuildConfig.VERSION_NAME}", color = Palette.Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))

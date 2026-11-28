@@ -11,14 +11,14 @@ calls and texts. The #1 job: he must not miss texts or calls.
   with fontScale fixed at 1 (his system font is maxed). See `DESIGN_WIDTH_DP` in MainActivity.
 - Always a way home: the navbar Back and Home buttons return to home (no on-screen "Back to home" buttons).
 - Everything Wayne's family might change (tiles, folders, which apps count as "new") is set on
-  the phone in Setup, never hard-coded, since the app is installed as an APK.
+  the phone in Home Screen Configuration (SetupScreen), never hard-coded, since the app is installed as an APK.
 - Not wanted: spoken labels, SOS/safety features, a Call back button.
 
 ## Where things live
 - `Tiles.kt` tile model + JSON, `Prefs.kt` on-phone settings, `Defaults.kt` first-run tiles.
 - `data/UnreadListener.kt` turns message and missed-call notifications into home-screen items.
 - `data/PhoneHelp.kt` phone state + fixes for the Quick Settings page (`ui/HelpScreen.kt`).
-- `ui/`: HomeScreen, FolderScreen (+ AllNewScreen), HelpScreen, PinScreen, SetupScreen, Palette.
+- `ui/`: HomeScreen, FolderScreen (+ AllNewScreen), HelpScreen, SetupScreen (Home Screen Configuration), Palette.
 
 ## Commands
 - Unit tests: `./gradlew :app:testDebugUnitTest`
