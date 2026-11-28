@@ -65,7 +65,7 @@
             </intent-filter>
         </service>
 
-        <!-- Quick Settings' "Restart phone": opens the power menu. Turned on by family in Android settings. -->
+        <!-- The Quick Settings "Restart phone": opens the power menu. Turned on by family in Android settings. -->
         <service
             android:name=".data.RestartHelper"
             android:exported="false"

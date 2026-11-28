@@ -197,7 +197,7 @@ fun SetupScreen(
         item {
             StatusRow(
                 "Restart button",
-                if (hasRestart) "Quick Settings' Restart opens the power menu"
+                if (hasRestart) "Restart in Quick Settings opens the power menu"
                 else "Optional. Accessibility, Installed apps, Wayne Home restart button. Without it, Restart shows the button steps.",
                 hasRestart, "Turn on",
             ) { AppLauncher.start(context, PhoneHelp.accessibilitySettings()) }
