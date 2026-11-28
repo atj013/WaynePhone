@@ -69,7 +69,9 @@ import app.waynephone.Tile
 import app.waynephone.TileColor
 import app.waynephone.TileIcon
 import app.waynephone.TileKind
+import app.waynephone.Prefs
 import app.waynephone.data.CalendarRepo
+import app.waynephone.data.PhoneHelp
 import app.waynephone.data.Place
 import app.waynephone.data.WeatherRepo
 import kotlinx.coroutines.Dispatchers
@@ -93,6 +95,7 @@ fun SetupScreen(
     showCalendar: Boolean,
     onShowCalendar: (Boolean) -> Unit,
     onChangePin: () -> Unit,
+    onPreviewHelp: () -> Unit,
     onCalendarGranted: () -> Unit,
     onDone: () -> Unit,
 ) {
@@ -128,6 +131,7 @@ fun SetupScreen(
     val isHome = remember(checks) { roles?.isRoleHeld(RoleManager.ROLE_HOME) == true }
     val hasNotif = remember(checks) { UnreadStore.hasAccess(context) }
     val hasCalendar = remember(checks) { CalendarRepo.hasPermission(context) }
+    val hasDnd = remember(checks) { PhoneHelp.canControlDnd(context) }
 
     LazyColumn(
         Modifier.fillMaxSize().background(Palette.Bg).systemBarsPadding(),
@@ -180,6 +184,14 @@ fun SetupScreen(
             StatusRow("Calendar", if (hasCalendar) "Can read the calendar" else "Needs permission to show events", hasCalendar, "Allow") {
                 calendarAsk.launch(Manifest.permission.READ_CALENDAR)
             }
+        }
+
+        item {
+            StatusRow(
+                "Do not disturb control",
+                if (hasDnd) "Phone help can turn Do Not Disturb off" else "Lets Phone help turn Do Not Disturb off",
+                hasDnd, "Allow",
+            ) { AppLauncher.start(context, PhoneHelp.dndAccessSettings()) }
         }
 
         item { Section("Home tiles (top to bottom, two per row)") }
@@ -242,6 +254,9 @@ fun SetupScreen(
 
         item { Section("Weather (next to the clock)") }
         item { WeatherPicker(place, onPlace) }
+
+        item { Section("Phone help page") }
+        item { HelperPicker(onPreviewHelp) }
 
         item { Section("Home screen") }
         item {
@@ -497,5 +512,29 @@ private fun WeatherPicker(place: Place?, onPlace: (Place?) -> Unit) {
                 )
             }
         }
+    }
+}
+
+/** The "Call ... for help" person on Phone help, and a way to try the page. */
+@Composable
+private fun HelperPicker(onPreview: () -> Unit) {
+    val context = LocalContext.current
+    var name by remember { mutableStateOf(Prefs.helperName(context).orEmpty()) }
+    var number by remember { mutableStateOf(Prefs.helperNumber(context).orEmpty()) }
+    Column(
+        Modifier.fillMaxWidth().background(Palette.Card, RoundedCornerShape(14.dp)).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text("Who \"Call for help\" rings. Leave blank to hide the button.", color = Palette.Muted, fontSize = 14.sp)
+        OutlinedTextField(
+            value = name, onValueChange = { name = it.take(14); Prefs.setHelper(context, name, number) },
+            label = { Text("Name (e.g. Linda)") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedTextField(
+            value = number, onValueChange = { number = it.take(20); Prefs.setHelper(context, name, number) },
+            label = { Text("Phone number") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Phone),
+        )
+        OutlinedButton(onClick = onPreview, modifier = Modifier.fillMaxWidth()) { Text("Open Phone help to try it", color = Palette.Text) }
     }
 }

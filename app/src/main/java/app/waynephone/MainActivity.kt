@@ -36,6 +36,7 @@ import app.waynephone.data.UnreadStore
 import app.waynephone.data.WeatherRepo
 import app.waynephone.ui.AllNewScreen
 import app.waynephone.ui.FolderScreen
+import app.waynephone.ui.HelpScreen
 import app.waynephone.ui.HomeScreen
 import app.waynephone.ui.Palette
 import app.waynephone.ui.PinScreen
@@ -71,6 +72,8 @@ private sealed interface Screen {
     /** [change]: choosing a new PIN from Setup rather than unlocking. */
     data class Pin(val change: Boolean) : Screen
     data object Setup : Screen
+    /** Phone help (troubleshooting). For now opened from Setup; how Wayne reaches it is still to decide. */
+    data object Help : Screen
 }
 
 private const val MINUTE = 60_000L
@@ -105,7 +108,7 @@ private fun Root(homePresses: Int) {
     var resumes by remember { mutableIntStateOf(0) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { resumes++ }
     // Leaving for another app: next time, start from home (not a folder or the PIN pad).
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { if (screen != Screen.Setup) screen = Screen.Home }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { if (screen != Screen.Setup && screen != Screen.Help) screen = Screen.Home }
     var events by remember { mutableStateOf<List<Event>>(emptyList()) }
     var calendarGrants by remember { mutableIntStateOf(0) }
     LaunchedEffect(resumes, now / (5 * MINUTE), showCalendar, calendarGrants) {
@@ -194,6 +197,9 @@ private fun Root(homePresses: Int) {
                         onCancel = { screen = if (s.change) Screen.Setup else Screen.Home },
                     )
                 }
+                Screen.Help -> CompositionLocalProvider(LocalDensity provides wayneDensity) {
+                    HelpScreen(Prefs.helperName(context), Prefs.helperNumber(context), onHome = { screen = Screen.Home })
+                }
                 Screen.Setup -> CompositionLocalProvider(LocalDensity provides setupDensity) {
                     SetupScreen(
                         tiles = tiles,
@@ -211,6 +217,7 @@ private fun Root(homePresses: Int) {
                         showCalendar = showCalendar,
                         onShowCalendar = { showCalendar = it; Prefs.setShowCalendar(context, it) },
                         onChangePin = { screen = Screen.Pin(change = true) },
+                        onPreviewHelp = { screen = Screen.Help },
                         onCalendarGranted = { calendarGrants++ },
                         onDone = { screen = Screen.Home },
                     )

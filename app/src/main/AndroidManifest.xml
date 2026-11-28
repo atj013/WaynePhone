@@ -5,6 +5,10 @@
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <!-- Weather (Open-Meteo). -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Phone help: show Wi-Fi / internet state, and turn Do Not Disturb off (once family allows it). -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
 
     <!-- Android 11+ package visibility: see the apps the tiles open, and the default camera. -->
     <queries>
