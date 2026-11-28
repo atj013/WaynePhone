@@ -33,6 +33,7 @@ import app.waynephone.data.CalendarRepo
 import app.waynephone.data.Event
 import app.waynephone.data.Unread
 import app.waynephone.data.UnreadStore
+import app.waynephone.data.WeatherRepo
 import app.waynephone.ui.AllNewScreen
 import app.waynephone.ui.FolderScreen
 import app.waynephone.ui.HomeScreen
@@ -111,6 +112,20 @@ private fun Root(homePresses: Int) {
         events = if (showCalendar) withContext(Dispatchers.IO) { CalendarRepo.load(context) } else emptyList()
     }
 
+    // Weather: from the saved reading straight away, then at most every 15 minutes.
+    var place by remember { mutableStateOf(Prefs.place(context)) }
+    var weather by remember { mutableStateOf(if (place != null) WeatherRepo.cached(context) else null) }
+    var weatherAt by remember { mutableStateOf(0L) }
+    LaunchedEffect(resumes, now / (15 * MINUTE), place) {
+        val p = place ?: run { weather = null; return@LaunchedEffect }
+        if (System.currentTimeMillis() - weatherAt < 15 * MINUTE) return@LaunchedEffect
+        withContext(Dispatchers.IO) { WeatherRepo.load(p) }?.let {
+            weather = it
+            weatherAt = System.currentTimeMillis()
+            WeatherRepo.save(context, it)
+        }
+    }
+
     LaunchedEffect(homePresses) { screen = Screen.Home }
 
     var taps by remember { mutableStateOf(listOf<Long>()) }
@@ -145,6 +160,7 @@ private fun Root(homePresses: Int) {
                 Screen.Home -> CompositionLocalProvider(LocalDensity provides wayneDensity) {
                     HomeScreen(
                         now = now,
+                        weather = weather,
                         tiles = tiles,
                         unread = unread,
                         events = if (showCalendar) events else null,
@@ -184,6 +200,14 @@ private fun Root(homePresses: Int) {
                         onTiles = { tiles = it; Prefs.saveTiles(context, it) },
                         unreadApps = unreadApps,
                         onUnreadApps = { unreadApps = it; Prefs.saveUnreadApps(context, it) },
+                        place = place,
+                        onPlace = { p ->
+                            Prefs.setPlace(context, p)
+                            WeatherRepo.clearCache(context)
+                            weather = null
+                            weatherAt = 0L
+                            place = p
+                        },
                         showCalendar = showCalendar,
                         onShowCalendar = { showCalendar = it; Prefs.setShowCalendar(context, it) },
                         onChangePin = { screen = Screen.Pin(change = true) },

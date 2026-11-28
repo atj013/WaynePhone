@@ -3,7 +3,7 @@
 A simple Android home screen for Wayne (Samsung Galaxy A54). Big text, taps only, and new
 messages and missed calls shown front and center so they don't get lost in the notification drawer.
 
-- **Home:** large clock and date; a yellow "new" card with the two newest people who messaged or
+- **Home:** large clock and date, with the temperature and a one-word forecast beside the clock; a yellow "new" card with the two newest people who messaged or
   called (and "See all" when there are more); the next calendar event; and big tiles.
 - **Tiles** open one app or a folder of apps. It starts with Phone and Messaging (WhatsApp, Text
   messages); more folders get added in Setup once we know what else Wayne uses.
@@ -43,8 +43,9 @@ which wipes Wayne's tile setup.
      says "Restricted setting", tap **Open App info**, then the **⋮** menu → **Allow restricted
      settings**, and try **Turn on** again.
    - **Calendar → Allow**.
-4. Check the tiles and the Messaging folder, and tick the apps under **Show new messages from**.
-5. In Samsung's battery settings, make sure Wayne Home isn't in "Sleeping apps" or "Deep sleeping apps".
+4. Under **Weather**, type his town and tap **Find**, then pick it (Open-Meteo, no account needed).
+5. Check the tiles and the Messaging folder, and tick the apps under **Show new messages from**.
+6. In Samsung's battery settings, make sure Wayne Home isn't in "Sleeping apps" or "Deep sleeping apps".
 
 To go back to Samsung's home screen: **Settings → Apps → Choose default apps → Home app**.
 

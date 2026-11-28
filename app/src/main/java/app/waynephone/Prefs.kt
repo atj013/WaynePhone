@@ -26,6 +26,23 @@ object Prefs {
         p(c).edit().putBoolean("showCalendar", on).apply()
     }
 
+    /** The town for the weather, or null to hide it. */
+    fun place(c: Context): app.waynephone.data.Place? {
+        val name = p(c).getString("placeName", null) ?: return null
+        return app.waynephone.data.Place(
+            name,
+            p(c).getFloat("placeLat", 0f).toDouble(),
+            p(c).getFloat("placeLon", 0f).toDouble(),
+        )
+    }
+
+    fun setPlace(c: Context, place: app.waynephone.data.Place?) {
+        val e = p(c).edit()
+        if (place == null) e.remove("placeName").remove("placeLat").remove("placeLon")
+        else e.putString("placeName", place.name).putFloat("placeLat", place.lat.toFloat()).putFloat("placeLon", place.lon.toFloat())
+        e.apply()
+    }
+
     /** The Setup PIN, or null before one has been chosen. */
     fun pin(c: Context): String? = p(c).getString("pin", null)
     fun setPin(c: Context, pin: String) {

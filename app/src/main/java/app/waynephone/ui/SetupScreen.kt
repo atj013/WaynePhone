@@ -50,6 +50,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,6 +70,11 @@ import app.waynephone.TileColor
 import app.waynephone.TileIcon
 import app.waynephone.TileKind
 import app.waynephone.data.CalendarRepo
+import app.waynephone.data.Place
+import app.waynephone.data.WeatherRepo
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import app.waynephone.data.UnreadStore
 import java.util.UUID
 
@@ -82,6 +88,8 @@ fun SetupScreen(
     onTiles: (List<Tile>) -> Unit,
     unreadApps: Set<String>,
     onUnreadApps: (Set<String>) -> Unit,
+    place: Place?,
+    onPlace: (Place?) -> Unit,
     showCalendar: Boolean,
     onShowCalendar: (Boolean) -> Unit,
     onChangePin: () -> Unit,
@@ -231,6 +239,9 @@ fun SetupScreen(
                 }
             }
         }
+
+        item { Section("Weather (next to the clock)") }
+        item { WeatherPicker(place, onPlace) }
 
         item { Section("Home screen") }
         item {
@@ -439,6 +450,51 @@ private fun AppPicker(multi: Boolean, selected: List<String>, onDone: (List<Stri
                     AppIcon(app.pkg, 36.dp)
                     Text(app.label, color = Palette.Text, fontSize = 18.sp, modifier = Modifier.padding(start = 12.dp))
                 }
+            }
+        }
+    }
+}
+
+/** Shows the chosen town and searches Open-Meteo for another. */
+@Composable
+private fun WeatherPicker(place: Place?, onPlace: (Place?) -> Unit) {
+    val scope = rememberCoroutineScope()
+    var query by remember { mutableStateOf("") }
+    var results by remember { mutableStateOf<List<Place>?>(null) }
+    var searching by remember { mutableStateOf(false) }
+
+    Column(
+        Modifier.fillMaxWidth().background(Palette.Card, RoundedCornerShape(14.dp)).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(place?.name ?: "Off (no town chosen)", color = Palette.Text, fontSize = 17.sp, modifier = Modifier.weight(1f))
+            if (place != null) TextButton(onClick = { onPlace(null) }) { Text("Turn off", color = Palette.Muted) }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+                value = query, onValueChange = { query = it }, singleLine = true,
+                label = { Text("Town or city") }, modifier = Modifier.weight(1f),
+            )
+            Button(
+                onClick = {
+                    searching = true
+                    scope.launch {
+                        results = withContext(Dispatchers.IO) { WeatherRepo.search(query) }
+                        searching = false
+                    }
+                },
+                enabled = query.isNotBlank() && !searching,
+                colors = ButtonDefaults.buttonColors(containerColor = Palette.Accent, contentColor = Palette.OnAccent),
+            ) { Text(if (searching) "…" else "Find") }
+        }
+        results?.let { list ->
+            if (list.isEmpty()) Text("Nothing found. Check the spelling or your connection.", color = Palette.Muted, fontSize = 14.sp)
+            list.forEach { r ->
+                Text(
+                    r.name, color = Palette.Accent, fontSize = 17.sp,
+                    modifier = Modifier.fillMaxWidth().clickable { onPlace(r); results = null; query = "" }.padding(vertical = 8.dp),
+                )
             }
         }
     }

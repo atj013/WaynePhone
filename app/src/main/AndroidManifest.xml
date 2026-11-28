@@ -3,6 +3,8 @@
 
     <!-- "Coming up" on the home screen. Asked from the family Setup screen, not on first launch. -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <!-- Weather (Open-Meteo). -->
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <!-- Android 11+ package visibility: see the apps the tiles open, and the default camera. -->
     <queries>

@@ -46,6 +46,7 @@ import app.waynephone.TimeText
 import app.waynephone.Tile
 import app.waynephone.data.Event
 import app.waynephone.data.Unread
+import app.waynephone.data.Weather
 import app.waynephone.data.UnreadGroup
 import app.waynephone.data.groupUnread
 import java.time.ZoneId
@@ -59,6 +60,8 @@ private const val MAX_UNREAD = 2
 @Composable
 fun HomeScreen(
     now: Long,
+    /** Null when no town is set in Setup, or nothing has loaded yet. */
+    weather: Weather?,
     tiles: List<Tile>,
     unread: List<Unread>,
     /** Null when the calendar is turned off in Setup. */
@@ -79,7 +82,7 @@ fun HomeScreen(
             .padding(horizontal = 20.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        Clock(now, zone, onClockTap)
+        Clock(now, zone, weather, onClockTap)
         if (groups.isEmpty()) {
             AllCaughtUp()
             // Nothing new: the calendar gets the room instead.
@@ -93,7 +96,7 @@ fun HomeScreen(
 }
 
 @Composable
-private fun Clock(now: Long, zone: ZoneId, onTap: () -> Unit) {
+private fun Clock(now: Long, zone: ZoneId, weather: Weather?, onTap: () -> Unit) {
     // Tapping the clock does nothing visible; seven quick taps open Setup (after the PIN).
     Column(
         Modifier
@@ -101,14 +104,25 @@ private fun Clock(now: Long, zone: ZoneId, onTap: () -> Unit) {
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onTap)
             .padding(horizontal = 6.dp),
     ) {
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text(TimeText.clock(now, zone), color = Palette.Text, fontSize = 76.sp, fontWeight = FontWeight.Bold, lineHeight = 78.sp)
-            Text(
-                TimeText.amPm(now, zone), color = Palette.Soft, fontSize = 28.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(start = 8.dp, bottom = 10.dp),
-            )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.weight(1f)) {
+                Text(TimeText.clock(now, zone), color = Palette.Text, fontSize = 68.sp, fontWeight = FontWeight.Bold, lineHeight = 70.sp)
+                Text(
+                    TimeText.amPm(now, zone), color = Palette.Soft, fontSize = 26.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(start = 8.dp, bottom = 8.dp),
+                )
+            }
+            if (weather != null) {
+                Column(horizontalAlignment = Alignment.End) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(weather.sky.vector(), contentDescription = null, tint = Palette.Blue, modifier = Modifier.size(34.dp))
+                        Text("${weather.temp}°", color = Palette.Text, fontSize = 40.sp, fontWeight = FontWeight.Bold, lineHeight = 42.sp)
+                    }
+                    Text(weather.words, color = Palette.Soft, fontSize = 19.sp, maxLines = 1)
+                }
+            }
         }
-        Text(TimeText.date(now, zone), color = Palette.Soft, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        Text(TimeText.date(now, zone), color = Palette.Soft, fontSize = 26.sp, fontWeight = FontWeight.Bold)
     }
 }
 
