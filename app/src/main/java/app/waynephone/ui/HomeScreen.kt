@@ -107,28 +107,27 @@ private fun Clock(now: Long, zone: ZoneId, weather: Weather?, onClockTap: () -> 
             Row(
                 verticalAlignment = Alignment.Bottom,
                 modifier = Modifier
-                    .weight(1f, fill = false)
                     .bigTap(RoundedCornerShape(16.dp), Palette.Bg) { onClockTap() }
                     .padding(horizontal = 4.dp),
             ) {
-                Text(TimeText.clock(now, zone), color = Palette.Text, fontSize = 68.sp, fontWeight = FontWeight.Bold, lineHeight = 70.sp)
+                Text(TimeText.clock(now, zone), color = Palette.Text, fontSize = 64.sp, fontWeight = FontWeight.Bold, lineHeight = 66.sp, maxLines = 1, softWrap = false)
                 Text(
-                    TimeText.amPm(now, zone), color = Palette.Soft, fontSize = 26.sp, fontWeight = FontWeight.Bold,
+                    TimeText.amPm(now, zone), color = Palette.Soft, fontSize = 24.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
                     modifier = Modifier.padding(start = 8.dp, bottom = 8.dp),
                 )
             }
-            Spacer(Modifier.weight(1f))
+            Spacer(Modifier.width(8.dp).weight(1f))
             if (weather != null) {
                 // A button when family picked a weather app in Setup; otherwise just text.
                 val tap = if (onWeatherTap != null) {
                     Modifier.bigTap(RoundedCornerShape(16.dp), Palette.Bg) { onWeatherTap() }.padding(horizontal = 6.dp, vertical = 2.dp)
                 } else Modifier
-                Column(horizontalAlignment = Alignment.End, modifier = tap) {
+                Column(horizontalAlignment = Alignment.End, modifier = Modifier.weight(1f, fill = false).then(tap)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(weather.sky.vector(), contentDescription = null, tint = Palette.Blue, modifier = Modifier.size(34.dp))
-                        Text("${weather.temp}°", color = Palette.Text, fontSize = 40.sp, fontWeight = FontWeight.Bold, lineHeight = 42.sp)
+                        Text("${weather.temp}°", color = Palette.Text, fontSize = 36.sp, fontWeight = FontWeight.Bold, lineHeight = 40.sp, maxLines = 1, softWrap = false)
                     }
-                    Text(weather.words, color = Palette.Soft, fontSize = 19.sp, maxLines = 1)
+                    Text(weather.words, color = Palette.Soft, fontSize = 19.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -328,13 +327,11 @@ private fun ComingUp(now: Long, zone: ZoneId, events: List<Event>, onEvent: (Eve
 
 @Composable
 private fun TileGrid(tiles: List<Tile>, unread: List<Unread>, onTile: (Tile) -> Unit, modifier: Modifier) {
-    // At least two rows high, filled from the bottom: with only Phone and Messaging they sit on
-    // the bottom row (easiest to reach) and the row above stays free for future folders.
-    val rows = tiles.chunked(2)
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        repeat(maxOf(0, 2 - rows.size)) { Spacer(Modifier.fillMaxWidth().weight(1f)) }
-        rows.forEach { row ->
-            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    // Rows of a fixed, generous height sitting at the bottom of the screen (easiest to reach);
+    // the space above stays free on a quiet day.
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.Bottom)) {
+        tiles.chunked(2).forEach { row ->
+            Row(Modifier.fillMaxWidth().height(128.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 row.forEach { t ->
                     TileButton(t, unread.count { it.pkg in t.packages }, onTile, Modifier.weight(1f))
                 }
@@ -361,7 +358,7 @@ private fun TileButton(t: Tile, badge: Int, onTile: (Tile) -> Unit, modifier: Mo
             Spacer(Modifier.size(6.dp))
             Text(
                 t.label, color = Palette.Text, fontSize = 26.sp, fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center, maxLines = 2, lineHeight = 28.sp,
+                textAlign = TextAlign.Center, maxLines = 2, lineHeight = 31.sp,
             )
         }
         if (badge > 0) {
