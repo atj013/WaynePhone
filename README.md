@@ -1,0 +1,56 @@
+# WaynePhone
+
+A simple Android home screen for Wayne (Samsung Galaxy A54). Big text, taps only, and new
+messages and missed calls shown front and center so they don't get lost in the notification drawer.
+
+- **Home:** large clock and date; a yellow "new" card with the two newest people who messaged or
+  called (and "See all" when there are more); the next calendar event; and big tiles.
+- **Tiles** open one app or a folder of apps. It starts with Phone and Messaging (WhatsApp, Text
+  messages); more folders get added in Setup once we know what else Wayne uses.
+- **Nothing new:** a calm "No new messages or calls" line, and the calendar shows the next 3 events.
+- **Setup (family only):** tap the clock 7 times, then the PIN. Change what tiles open, add
+  folders, pick which apps count as "new", turn the calendar on or off.
+
+Kotlin + Jetpack Compose, minSdk 31. Built from the plumbing of
+[HomeLauncher](https://github.com/atj013/HomeLauncher).
+
+## Getting the APK
+
+GitHub Actions builds a release APK on every push to `main`: open the latest run under
+**Actions → Build APK** and download **WaynePhone-apk**. Push a tag such as `v1` to also publish it as
+a GitHub Release.
+
+Every APK must be signed with the same key or Android won't install it over the existing copy.
+The key goes in repo secrets (**Settings → Secrets and variables → Actions**):
+
+| Secret | Value |
+| --- | --- |
+| `WAYNE_KEYSTORE_BASE64` | `base64 -w0 wayne-release.jks` |
+| `WAYNE_KEYSTORE_PASSWORD` | the keystore password |
+| `WAYNE_KEY_ALIAS` | `wayne` |
+| `WAYNE_KEY_PASSWORD` | the key password |
+
+Keep a copy of the keystore somewhere safe. If it's lost, the next update means uninstalling,
+which wipes Wayne's tile setup.
+
+## Setting up Wayne's phone
+
+1. Copy the APK to the phone and open it. Allow "Install unknown apps" for the app you opened it from.
+2. Open **Wayne Home**. Tap the clock 7 times and choose a PIN. This opens Setup.
+3. In Setup, under **Phone setup**:
+   - **Make Home**, and pick Wayne Home.
+   - **New message alerts → Turn on**. Android 13+ blocks this for sideloaded apps at first. If it
+     says "Restricted setting", tap **Open App info**, then the **⋮** menu → **Allow restricted
+     settings**, and try **Turn on** again.
+   - **Calendar → Allow**.
+4. Check the tiles and the Messaging folder, and tick the apps under **Show new messages from**.
+5. In Samsung's battery settings, make sure Wayne Home isn't in "Sleeping apps" or "Deep sleeping apps".
+
+To go back to Samsung's home screen: **Settings → Apps → Choose default apps → Home app**.
+
+## Development
+
+- Unit tests: `./gradlew :app:testDebugUnitTest`
+- Release build: `./gradlew :app:assembleRelease` (uses the key from `local.properties`
+  `release.storeFile`, `release.storePassword`, `release.keyAlias`, `release.keyPassword` if set,
+  otherwise the debug key)

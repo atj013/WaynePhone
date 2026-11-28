@@ -1,0 +1,365 @@
+package app.waynephone.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Call
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.waynephone.Defaults
+import app.waynephone.TimeText
+import app.waynephone.Tile
+import app.waynephone.data.Event
+import app.waynephone.data.Unread
+import app.waynephone.data.UnreadGroup
+import app.waynephone.data.groupUnread
+import java.time.ZoneId
+
+private val Round22 = RoundedCornerShape(22.dp)
+private val Round16 = RoundedCornerShape(16.dp)
+
+/** People listed on home before the "See all" button. */
+private const val MAX_UNREAD = 2
+
+@Composable
+fun HomeScreen(
+    now: Long,
+    tiles: List<Tile>,
+    unread: List<Unread>,
+    /** Null when the calendar is turned off in Setup. */
+    events: List<Event>?,
+    onTile: (Tile) -> Unit,
+    onUnread: (Unread) -> Unit,
+    onSeeAll: () -> Unit,
+    onEvent: (Event) -> Unit,
+    onClockTap: () -> Unit,
+) {
+    val groups = remember(unread) { groupUnread(unread) }
+    val zone = ZoneId.systemDefault()
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(Palette.Bg)
+            .systemBarsPadding()
+            .padding(horizontal = 20.dp, vertical = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
+    ) {
+        Clock(now, zone, onClockTap)
+        if (groups.isEmpty()) {
+            AllCaughtUp()
+            // Nothing new: the calendar gets the room instead.
+            if (!events.isNullOrEmpty()) ComingUp(now, zone, events.take(3), onEvent)
+        } else {
+            NewCard(now, zone, groups, unread.size, onUnread, onSeeAll)
+            if (!events.isNullOrEmpty()) NextEvent(now, zone, events.first(), onEvent)
+        }
+        TileGrid(tiles, unread, onTile, Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun Clock(now: Long, zone: ZoneId, onTap: () -> Unit) {
+    // Tapping the clock does nothing visible; seven quick taps open Setup (after the PIN).
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onTap)
+            .padding(horizontal = 6.dp),
+    ) {
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(TimeText.clock(now, zone), color = Palette.Text, fontSize = 76.sp, fontWeight = FontWeight.Bold, lineHeight = 78.sp)
+            Text(
+                TimeText.amPm(now, zone), color = Palette.Soft, fontSize = 28.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(start = 8.dp, bottom = 10.dp),
+            )
+        }
+        Text(TimeText.date(now, zone), color = Palette.Soft, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun AllCaughtUp() {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(Palette.Card, Round22)
+            .padding(horizontal = 18.dp, vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Box(Modifier.size(40.dp).background(Palette.tile(app.waynephone.TileColor.GREEN).fill, CircleShape), contentAlignment = Alignment.Center) {
+            Icon(Icons.Outlined.Check, contentDescription = null, tint = Palette.tile(app.waynephone.TileColor.GREEN).ink, modifier = Modifier.size(26.dp))
+        }
+        Text("No new messages or calls", color = Palette.Soft, fontSize = 23.sp)
+    }
+}
+
+@Composable
+private fun NewCard(
+    now: Long,
+    zone: ZoneId,
+    groups: List<UnreadGroup>,
+    total: Int,
+    onOpen: (Unread) -> Unit,
+    onSeeAll: () -> Unit,
+) {
+    // One flat card: a slim header, rows split by thin lines, and "See all" as its bottom edge.
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(Round22)
+            .background(Palette.AccentBg, Round22)
+            .border(3.dp, Palette.Accent, Round22),
+    ) {
+        Row(
+            Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Box(Modifier.size(12.dp).background(Palette.Accent, CircleShape))
+            Text("$total NEW", color = Palette.Accent, fontSize = 20.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
+        }
+        groups.take(MAX_UNREAD).forEachIndexed { i, g ->
+            if (i > 0) Box(Modifier.fillMaxWidth().height(2.dp).background(Palette.AccentLine))
+            UnreadRow(now, zone, g, onOpen, flat = true)
+        }
+        if (groups.size > MAX_UNREAD) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 60.dp)
+                    .bigTap(RoundedCornerShape(0.dp), Palette.Accent, pressed = Color(0xFFE0A92E)) { onSeeAll() },
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("See all $total new", color = Palette.OnAccent, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = Palette.OnAccent, modifier = Modifier.size(30.dp))
+            }
+        }
+    }
+}
+
+/**
+ * One person's new messages or missed calls: name, count, time, and up to two lines of the
+ * latest message. Tapping opens the chat or the call log. [flat] rows sit inside the home card;
+ * otherwise (the See-all list) each row is its own card.
+ */
+@Composable
+fun UnreadRow(now: Long, zone: ZoneId, g: UnreadGroup, onOpen: (Unread) -> Unit, flat: Boolean = false) {
+    val u = g.latest
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 80.dp)
+            .bigTap(if (flat) RoundedCornerShape(0.dp) else Round16, if (flat) Palette.AccentBg else Palette.Card) { onOpen(u) }
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Box(Modifier.padding(top = 2.dp).size(48.dp).background(avatarColor(u.pkg), CircleShape), contentAlignment = Alignment.Center) {
+            if (u.missedCall) {
+                Icon(Icons.Outlined.Call, contentDescription = null, tint = Palette.Bg, modifier = Modifier.size(26.dp))
+            } else {
+                Text(u.from.take(1).uppercase(), color = Palette.Bg, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    u.from, color = Palette.Text, fontSize = 24.sp, fontWeight = FontWeight.Bold,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+                )
+                if (g.count > 1) {
+                    Text(
+                        g.count.toString(), color = Palette.OnAccent, fontSize = 17.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .padding(start = 8.dp)
+                            .background(Palette.Accent, RoundedCornerShape(12.dp))
+                            .padding(horizontal = 9.dp, vertical = 1.dp),
+                    )
+                }
+                Spacer(Modifier.weight(1f))
+                Text(TimeText.ago(now, u.time, zone), color = Palette.Muted, fontSize = 17.sp, maxLines = 1, modifier = Modifier.padding(start = 8.dp))
+            }
+            val line = when {
+                u.missedCall && g.count > 1 -> "${g.count} missed calls"
+                u.missedCall -> "Missed call"
+                u.text.isNotBlank() -> u.text
+                else -> appWord(u.pkg)
+            }
+            Text(line, color = Palette.Soft, fontSize = 21.sp, lineHeight = 26.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+private fun avatarColor(pkg: String): Color {
+    val c = LocalContext.current
+    return when {
+        pkg == Defaults.WHATSAPP -> Palette.WhatsApp
+        Defaults.isSms(c, pkg) -> Palette.Sms
+        Defaults.isDialer(c, pkg) -> Palette.Call
+        else -> Palette.OtherApp
+    }
+}
+
+@Composable
+private fun appWord(pkg: String): String {
+    val c = LocalContext.current
+    return when {
+        pkg == Defaults.WHATSAPP -> "WhatsApp"
+        pkg == Defaults.MESSENGER -> "Messenger"
+        Defaults.isSms(c, pkg) -> "Text"
+        else -> app.waynephone.AppLauncher.label(c, pkg)
+    }
+}
+
+@Composable
+private fun NextEvent(now: Long, zone: ZoneId, e: Event, onEvent: (Event) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .bigTap(Round22, Palette.Card) { onEvent(e) }
+            .padding(horizontal = 18.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Icon(Icons.Outlined.CalendarMonth, contentDescription = null, tint = Palette.Blue, modifier = Modifier.size(32.dp))
+        Column {
+            Text(TimeText.event(e.begin, e.allDay, now, zone), color = Palette.Blue, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+            Text(e.title, color = Palette.Text, fontSize = 23.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+private fun ComingUp(now: Long, zone: ZoneId, events: List<Event>, onEvent: (Event) -> Unit) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(Palette.Card, Round22)
+            .padding(horizontal = 18.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Icon(Icons.Outlined.CalendarMonth, contentDescription = null, tint = Palette.Muted, modifier = Modifier.size(26.dp))
+            Text("Coming up", color = Palette.Muted, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+        }
+        events.forEachIndexed { i, e ->
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .bigTap(RoundedCornerShape(12.dp), Palette.Card) { onEvent(e) }
+                    .padding(vertical = 4.dp),
+            ) {
+                Text(
+                    TimeText.event(e.begin, e.allDay, now, zone), color = if (i == 0) Palette.Blue else Palette.Muted,
+                    fontSize = 19.sp, fontWeight = FontWeight.Bold,
+                )
+                Text(e.title, color = Palette.Text, fontSize = 23.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+@Composable
+private fun TileGrid(tiles: List<Tile>, unread: List<Unread>, onTile: (Tile) -> Unit, modifier: Modifier) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        tiles.chunked(2).forEach { row ->
+            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                row.forEach { t ->
+                    TileButton(t, unread.count { it.pkg in t.packages }, onTile, Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TileButton(t: Tile, badge: Int, onTile: (Tile) -> Unit, modifier: Modifier) {
+    val colors = Palette.tile(t.color)
+    Box(
+        modifier
+            .fillMaxHeight()
+            .heightIn(min = 88.dp)
+            .bigTap(Round22, colors.fill, pressed = colors.border, border = colors.border) { onTile(t) },
+    ) {
+        Column(
+            Modifier.fillMaxSize().padding(10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Icon(t.icon.vector(), contentDescription = null, tint = colors.ink, modifier = Modifier.size(46.dp))
+            Spacer(Modifier.size(6.dp))
+            Text(
+                t.label, color = Palette.Text, fontSize = 26.sp, fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center, maxLines = 2, lineHeight = 28.sp,
+            )
+        }
+        if (badge > 0) {
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(10.dp)
+                    .sizeIn(minWidth = 38.dp)
+                    .size(38.dp)
+                    .background(Palette.Accent, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(badge.toString(), color = Palette.OnAccent, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+/** Used by the folder screen too. */
+@Composable
+fun BackHomeButton(onHome: () -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier
+            .fillMaxWidth()
+            .heightIn(min = 88.dp)
+            .bigTap(Round22, Palette.Text, pressed = Palette.Soft) { onHome() },
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Outlined.Home, contentDescription = null, tint = Palette.Bg, modifier = Modifier.size(34.dp))
+        Spacer(Modifier.width(12.dp))
+        Text("Back to home", color = Palette.Bg, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+    }
+}

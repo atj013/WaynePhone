@@ -1,0 +1,72 @@
+package app.waynephone.ui
+
+import android.view.HapticFeedbackConstants
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.waynephone.AppLauncher
+
+/**
+ * Tap only (no long-press or double-tap), with a firm buzz and a visible press, so every
+ * tap is felt and seen. [pressed] colour replaces [fill] while a finger is down.
+ */
+fun Modifier.bigTap(
+    shape: RoundedCornerShape,
+    fill: Color,
+    pressed: Color = Palette.Pressed,
+    border: Color? = null,
+    onTap: () -> Unit,
+): Modifier = composed {
+    val source = remember { MutableInteractionSource() }
+    val down by source.collectIsPressedAsState()
+    val view = LocalView.current
+    this
+        .clip(shape)
+        .background(if (down) pressed else fill, shape)
+        .then(if (border != null) Modifier.border(3.dp, border, shape) else Modifier)
+        .clickable(interactionSource = source, indication = null) {
+            view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+            onTap()
+        }
+}
+
+/** An app's real icon, or its first letter if the icon can't be loaded. */
+@Composable
+fun AppIcon(pkg: String, size: Dp) {
+    val context = LocalContext.current
+    val icon = remember(pkg) { AppLauncher.icon(context, pkg) }
+    if (icon != null) {
+        Image(icon, contentDescription = null, modifier = Modifier.size(size))
+    } else {
+        Box(
+            Modifier.size(size).background(Palette.OtherApp, RoundedCornerShape(size / 4)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                AppLauncher.label(context, pkg).take(1).uppercase(),
+                color = Palette.Bg, fontSize = (size.value * 0.5f).sp, fontWeight = FontWeight.Bold,
+            )
+        }
+    }
+}

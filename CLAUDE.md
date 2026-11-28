@@ -1,0 +1,28 @@
+# WaynePhone
+
+A simple Android home screen for Wayne, an elderly relative who struggles with tech. Samsung Galaxy
+A54, latest One UI, font size and display zoom maxed, Easy mode off. He mostly uses WhatsApp,
+calls and texts. The #1 job: he must not miss texts or calls.
+
+## Design rules
+- Taps only: no long-press, double-tap or swipe gestures for Wayne. Every tap buzzes and shows a press.
+- Big: text at least ~20 sp at the 400 dp design width; tiles and rows at least ~72 dp tall.
+- Wayne-facing screens are laid out at a 400 dp design width and scaled to the real screen,
+  with fontScale fixed at 1 (his system font is maxed). See `DESIGN_WIDTH_DP` in MainActivity.
+- Always a way home: Back and the Home button return to home; folders have "Back to home".
+- Everything Wayne's family might change (tiles, folders, which apps count as "new") is set on
+  the phone in Setup, never hard-coded, since the app is installed as an APK.
+- Not wanted: spoken labels, SOS/safety features, a Call back button.
+
+## Where things live
+- `Tiles.kt` tile model + JSON, `Prefs.kt` on-phone settings, `Defaults.kt` first-run tiles.
+- `data/UnreadListener.kt` turns message and missed-call notifications into home-screen items.
+- `ui/`: HomeScreen, FolderScreen (+ AllNewScreen), PinScreen, SetupScreen, Palette.
+
+## Commands
+- Unit tests: `./gradlew :app:testDebugUnitTest`
+- APK: GitHub Actions builds one on every push to `main` (see README).
+
+## Rules
+- Commit to `main`. No leftover branches or PRs.
+- Never commit the release keystore or its passwords.

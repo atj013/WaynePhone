@@ -1,0 +1,197 @@
+package app.waynephone
+
+import android.content.Intent
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import app.waynephone.data.CalendarRepo
+import app.waynephone.data.Event
+import app.waynephone.data.Unread
+import app.waynephone.data.UnreadStore
+import app.waynephone.ui.AllNewScreen
+import app.waynephone.ui.FolderScreen
+import app.waynephone.ui.HomeScreen
+import app.waynephone.ui.Palette
+import app.waynephone.ui.PinScreen
+import app.waynephone.ui.SetupScreen
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+
+class MainActivity : ComponentActivity() {
+
+    /** Bumped when Home is pressed while the launcher is already showing. */
+    private val homePresses = mutableIntStateOf(0)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+        )
+        setContent { Root(homePresses.intValue) }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        homePresses.intValue++
+    }
+}
+
+private sealed interface Screen {
+    data object Home : Screen
+    data class Folder(val tileId: String) : Screen
+    data object AllNew : Screen
+    /** [change]: choosing a new PIN from Setup rather than unlocking. */
+    data class Pin(val change: Boolean) : Screen
+    data object Setup : Screen
+}
+
+private const val MINUTE = 60_000L
+
+/** Taps on the clock within this many ms that open Setup. */
+private const val SECRET_TAPS = 7
+private const val SECRET_WINDOW_MS = 4_000L
+
+/** Every Wayne-facing screen is laid out for a 400 dp wide phone, then scaled to the real width. */
+private const val DESIGN_WIDTH_DP = 400f
+
+@Composable
+private fun Root(homePresses: Int) {
+    val context = LocalContext.current
+
+    val now by produceState(System.currentTimeMillis()) {
+        while (true) {
+            value = System.currentTimeMillis()
+            delay(MINUTE - value % MINUTE)
+        }
+    }
+
+    var screen by remember { mutableStateOf<Screen>(Screen.Home) }
+    var tiles by remember { mutableStateOf(Prefs.tiles(context)) }
+    var unreadApps by remember { mutableStateOf(Prefs.unreadApps(context)) }
+    var showCalendar by remember { mutableStateOf(Prefs.showCalendar(context)) }
+
+    val allUnread by UnreadStore.items.collectAsState()
+    val unread = remember(allUnread, unreadApps) { allUnread.filter { it.pkg in unreadApps } }
+
+    // Calendar: on every return to home and every 5 minutes.
+    var resumes by remember { mutableIntStateOf(0) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { resumes++ }
+    // Leaving for another app: next time, start from home (not a folder or the PIN pad).
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { if (screen != Screen.Setup) screen = Screen.Home }
+    var events by remember { mutableStateOf<List<Event>>(emptyList()) }
+    var calendarGrants by remember { mutableIntStateOf(0) }
+    LaunchedEffect(resumes, now / (5 * MINUTE), showCalendar, calendarGrants) {
+        events = if (showCalendar) withContext(Dispatchers.IO) { CalendarRepo.load(context) } else emptyList()
+    }
+
+    LaunchedEffect(homePresses) { screen = Screen.Home }
+
+    var taps by remember { mutableStateOf(listOf<Long>()) }
+    val onClockTap = {
+        val t = System.currentTimeMillis()
+        taps = (taps + t).filter { t - it < SECRET_WINDOW_MS }
+        if (taps.size >= SECRET_TAPS) {
+            taps = emptyList()
+            screen = Screen.Pin(change = false)
+        }
+    }
+
+    val open: (Unread) -> Unit = { u ->
+        val sent = u.open?.let { AppLauncher.send(it) } ?: false
+        if (!sent) AppLauncher.launch(context, u.pkg)
+    }
+
+    // A home screen has nowhere to go back to: Back only steps back to home.
+    BackHandler(enabled = screen != Screen.Home && screen != Screen.Setup) { screen = Screen.Home }
+    BackHandler(enabled = screen == Screen.Home) { }
+
+    val base = LocalDensity.current
+    val widthDp = LocalConfiguration.current.screenWidthDp.toFloat()
+    // Wayne's phone has font size and zoom maxed; lay out at a fixed design width instead of
+    // letting the system font scale overflow the tiles.
+    val wayneDensity = Density(base.density * widthDp / DESIGN_WIDTH_DP, fontScale = 1f)
+    val setupDensity = Density(base.density, fontScale = base.fontScale.coerceAtMost(1.15f))
+
+    MaterialTheme(colorScheme = darkColorScheme(background = Palette.Bg, surface = Palette.Bg, primary = Palette.Accent)) {
+        Box(Modifier.fillMaxSize().background(Palette.Bg)) {
+            when (val s = screen) {
+                Screen.Home -> CompositionLocalProvider(LocalDensity provides wayneDensity) {
+                    HomeScreen(
+                        now = now,
+                        tiles = tiles,
+                        unread = unread,
+                        events = if (showCalendar) events else null,
+                        onTile = { t ->
+                            when {
+                                t.kind == TileKind.FOLDER -> screen = Screen.Folder(t.id)
+                                t.packages.isNotEmpty() -> AppLauncher.launch(context, t.packages.first())
+                            }
+                        },
+                        onUnread = open,
+                        onSeeAll = { screen = Screen.AllNew },
+                        onEvent = { e -> AppLauncher.start(context, CalendarRepo.open(e)) },
+                        onClockTap = onClockTap,
+                    )
+                }
+                is Screen.Folder -> CompositionLocalProvider(LocalDensity provides wayneDensity) {
+                    val tile = tiles.firstOrNull { it.id == s.tileId }
+                    if (tile == null) LaunchedEffect(Unit) { screen = Screen.Home }
+                    else FolderScreen(tile, unread, onApp = { AppLauncher.launch(context, it) }, onHome = { screen = Screen.Home })
+                }
+                Screen.AllNew -> CompositionLocalProvider(LocalDensity provides wayneDensity) {
+                    AllNewScreen(now, unread, onOpen = open, onHome = { screen = Screen.Home })
+                }
+                is Screen.Pin -> CompositionLocalProvider(LocalDensity provides wayneDensity) {
+                    PinScreen(
+                        existing = if (s.change) null else Prefs.pin(context),
+                        onUnlocked = { newPin ->
+                            if (newPin != null) Prefs.setPin(context, newPin)
+                            screen = Screen.Setup
+                        },
+                        onCancel = { screen = if (s.change) Screen.Setup else Screen.Home },
+                    )
+                }
+                Screen.Setup -> CompositionLocalProvider(LocalDensity provides setupDensity) {
+                    SetupScreen(
+                        tiles = tiles,
+                        onTiles = { tiles = it; Prefs.saveTiles(context, it) },
+                        unreadApps = unreadApps,
+                        onUnreadApps = { unreadApps = it; Prefs.saveUnreadApps(context, it) },
+                        showCalendar = showCalendar,
+                        onShowCalendar = { showCalendar = it; Prefs.setShowCalendar(context, it) },
+                        onChangePin = { screen = Screen.Pin(change = true) },
+                        onCalendarGranted = { calendarGrants++ },
+                        onDone = { screen = Screen.Home },
+                    )
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,445 @@
+package app.waynephone.ui
+
+import android.Manifest
+import android.app.role.RoleManager
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ArrowDownward
+import androidx.compose.material.icons.outlined.ArrowUpward
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import app.waynephone.AppInfo
+import app.waynephone.AppLauncher
+import app.waynephone.BuildConfig
+import app.waynephone.Defaults
+import app.waynephone.Tile
+import app.waynephone.TileColor
+import app.waynephone.TileIcon
+import app.waynephone.TileKind
+import app.waynephone.data.CalendarRepo
+import app.waynephone.data.UnreadStore
+import java.util.UUID
+
+/**
+ * Family-only settings: what each tile opens, folders, which apps count as "new", the calendar
+ * and the PIN. Sized for normal eyes; Wayne only sees it if he gets past the PIN.
+ */
+@Composable
+fun SetupScreen(
+    tiles: List<Tile>,
+    onTiles: (List<Tile>) -> Unit,
+    unreadApps: Set<String>,
+    onUnreadApps: (Set<String>) -> Unit,
+    showCalendar: Boolean,
+    onShowCalendar: (Boolean) -> Unit,
+    onChangePin: () -> Unit,
+    onCalendarGranted: () -> Unit,
+    onDone: () -> Unit,
+) {
+    var editing by remember { mutableStateOf<Tile?>(null) }
+    var editingIsNew by remember { mutableStateOf(false) }
+
+    editing?.let { t ->
+        TileEditor(
+            tile = t,
+            isNew = editingIsNew,
+            onSave = { saved ->
+                onTiles(if (tiles.any { it.id == saved.id }) tiles.map { if (it.id == saved.id) saved else it } else tiles + saved)
+                editing = null
+            },
+            onDelete = { onTiles(tiles.filter { it.id != t.id }); editing = null },
+            onCancel = { editing = null },
+        )
+        return
+    }
+
+    BackHandler { onDone() }
+    val context = LocalContext.current
+    // Re-checked when coming back from a system settings screen.
+    var checks by remember { mutableIntStateOf(0) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { checks++ }
+    val calendarAsk = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        checks++
+        if (ok) onCalendarGranted()
+    }
+    val homeAsk = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { checks++ }
+
+    val roles = context.getSystemService(RoleManager::class.java)
+    val isHome = remember(checks) { roles?.isRoleHeld(RoleManager.ROLE_HOME) == true }
+    val hasNotif = remember(checks) { UnreadStore.hasAccess(context) }
+    val hasCalendar = remember(checks) { CalendarRepo.hasPermission(context) }
+
+    LazyColumn(
+        Modifier.fillMaxSize().background(Palette.Bg).systemBarsPadding(),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(18.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Setup", color = Palette.Text, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                    Text("For family. Opened by tapping the clock 7 times.", color = Palette.Muted, fontSize = 15.sp)
+                }
+                Button(onClick = onDone, colors = ButtonDefaults.buttonColors(containerColor = Palette.Text, contentColor = Palette.Bg)) {
+                    Text("Done", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+
+        item { Section("Phone setup") }
+        item {
+            StatusRow(
+                "Home app", if (isHome) "This is the Home app" else "Not the Home app yet", isHome, "Make Home",
+            ) {
+                roles?.createRequestRoleIntent(RoleManager.ROLE_HOME)?.let { homeAsk.launch(it) }
+            }
+        }
+        item {
+            StatusRow(
+                "New message alerts",
+                if (hasNotif) "Can see new messages and missed calls"
+                else "Needs notification access. If Android says it's restricted: App info, the ⋮ menu, Allow restricted settings.",
+                hasNotif, "Turn on",
+            ) {
+                if (!AppLauncher.start(context, UnreadStore.accessSettings(context))) {
+                    AppLauncher.start(context, Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                }
+            }
+        }
+        if (!hasNotif) {
+            item {
+                TextButton(onClick = {
+                    AppLauncher.start(
+                        context,
+                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)),
+                    )
+                }) { Text("Open App info (for Allow restricted settings)", color = Palette.Accent, fontSize = 15.sp) }
+            }
+        }
+        item {
+            StatusRow("Calendar", if (hasCalendar) "Can read the calendar" else "Needs permission to show events", hasCalendar, "Allow") {
+                calendarAsk.launch(Manifest.permission.READ_CALENDAR)
+            }
+        }
+
+        item { Section("Home tiles (top to bottom, two per row)") }
+        items(tiles, key = { it.id }) { t ->
+            val i = tiles.indexOf(t)
+            Row(
+                Modifier.fillMaxWidth().background(Palette.Card, RoundedCornerShape(14.dp)).padding(start = 14.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(t.icon.vector(), contentDescription = null, tint = Palette.tile(t.color).ink, modifier = Modifier.size(26.dp))
+                Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                    Text(t.label, color = Palette.Text, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                    Text(describe(context, t), color = Palette.Muted, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+                IconButton(onClick = { onTiles(tiles.move(i, i - 1)) }, enabled = i > 0) {
+                    Icon(Icons.Outlined.ArrowUpward, contentDescription = "Move up", tint = if (i > 0) Palette.Soft else Palette.CardBorder)
+                }
+                IconButton(onClick = { onTiles(tiles.move(i, i + 1)) }, enabled = i < tiles.lastIndex) {
+                    Icon(Icons.Outlined.ArrowDownward, contentDescription = "Move down", tint = if (i < tiles.lastIndex) Palette.Soft else Palette.CardBorder)
+                }
+                TextButton(onClick = { editing = t; editingIsNew = false }) { Text("Edit", color = Palette.Accent, fontSize = 16.sp, fontWeight = FontWeight.Bold) }
+            }
+        }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedButton(onClick = {
+                    editing = Tile(newId(), "New tile", TileKind.APP, emptyList(), TileIcon.STAR, TileColor.TEAL); editingIsNew = true
+                }, modifier = Modifier.weight(1f)) { Text("Add tile", color = Palette.Text) }
+                OutlinedButton(onClick = {
+                    editing = Tile(newId(), "New folder", TileKind.FOLDER, emptyList(), TileIcon.APPS, TileColor.PINK); editingIsNew = true
+                }, modifier = Modifier.weight(1f)) { Text("Add folder", color = Palette.Text) }
+            }
+        }
+
+        item { Section("Show new messages from") }
+        item {
+            val candidates = remember(tiles, unreadApps) {
+                (Defaults.unreadApps(context) + tiles.flatMap { it.packages } + unreadApps)
+                    .filter { AppLauncher.isInstalled(context, it) }
+                    .distinctBy { AppLauncher.label(context, it) }
+                    .sortedBy { AppLauncher.label(context, it).lowercase() }
+            }
+            Column(Modifier.fillMaxWidth().background(Palette.Card, RoundedCornerShape(14.dp)).padding(horizontal = 6.dp, vertical = 4.dp)) {
+                candidates.forEach { pkg ->
+                    val on = pkg in unreadApps
+                    Row(
+                        Modifier.fillMaxWidth().clickable { onUnreadApps(if (on) unreadApps - pkg else unreadApps + pkg) }.padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(checked = on, onCheckedChange = { onUnreadApps(if (on) unreadApps - pkg else unreadApps + pkg) })
+                        AppIcon(pkg, 28.dp)
+                        Text(
+                            AppLauncher.label(context, pkg),
+                            color = Palette.Text, fontSize = 17.sp, modifier = Modifier.padding(start = 10.dp),
+                        )
+                    }
+                }
+            }
+        }
+
+        item { Section("Home screen") }
+        item {
+            Row(
+                Modifier.fillMaxWidth().background(Palette.Card, RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Show calendar", color = Palette.Text, fontSize = 17.sp, modifier = Modifier.weight(1f))
+                Switch(checked = showCalendar, onCheckedChange = onShowCalendar)
+            }
+        }
+        item {
+            OutlinedButton(onClick = onChangePin, modifier = Modifier.fillMaxWidth()) { Text("Change PIN", color = Palette.Text) }
+        }
+        item {
+            Text("Version ${BuildConfig.VERSION_NAME}", color = Palette.Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
+        }
+    }
+}
+
+private fun newId() = UUID.randomUUID().toString().take(8)
+
+private fun <T> List<T>.move(from: Int, to: Int): List<T> {
+    if (to !in indices) return this
+    return toMutableList().apply { add(to, removeAt(from)) }
+}
+
+private fun describe(context: android.content.Context, t: Tile): String = when {
+    t.packages.isEmpty() -> "Not set up yet"
+    t.kind == TileKind.APP -> "Opens " + AppLauncher.label(context, t.packages.first())
+    else -> "Folder: " + t.packages.joinToString(", ") { AppLauncher.label(context, it) }
+}
+
+@Composable
+private fun Section(title: String) {
+    Text(title, color = Palette.Muted, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 14.dp, bottom = 2.dp))
+}
+
+@Composable
+private fun StatusRow(title: String, detail: String, ok: Boolean, action: String, onAction: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().background(Palette.Card, RoundedCornerShape(14.dp)).padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(12.dp).background(if (ok) Palette.tile(TileColor.GREEN).ink else Palette.Danger, CircleShape))
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            Text(title, color = Palette.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text(detail, color = Palette.Muted, fontSize = 14.sp)
+        }
+        if (!ok) {
+            Button(onClick = onAction, colors = ButtonDefaults.buttonColors(containerColor = Palette.Accent, contentColor = Palette.OnAccent)) {
+                Text(action, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+/** Edits one tile: name, icon, colour, and the app (or a folder's apps) it opens. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TileEditor(tile: Tile, isNew: Boolean, onSave: (Tile) -> Unit, onDelete: () -> Unit, onCancel: () -> Unit) {
+    var t by remember { mutableStateOf(tile) }
+    var picking by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+
+    if (picking) {
+        AppPicker(
+            multi = t.kind == TileKind.FOLDER,
+            selected = t.packages,
+            onDone = { picked -> t = t.copy(packages = picked); picking = false },
+            onCancel = { picking = false },
+        )
+        return
+    }
+    BackHandler { onCancel() }
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(Palette.Bg)
+            .systemBarsPadding()
+            .padding(18.dp)
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Text(if (isNew) "New tile" else "Edit tile", color = Palette.Text, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        OutlinedTextField(
+            value = t.label, onValueChange = { t = t.copy(label = it.take(14)) },
+            label = { Text("Name on the tile") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+        )
+
+        Text("What it does", color = Palette.Muted, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            FilterChip(
+                selected = t.kind == TileKind.APP,
+                onClick = { t = t.copy(kind = TileKind.APP, packages = t.packages.take(1)) },
+                label = { Text("Opens one app") },
+            )
+            FilterChip(selected = t.kind == TileKind.FOLDER, onClick = { t = t.copy(kind = TileKind.FOLDER) }, label = { Text("Folder of apps") })
+        }
+        Column(Modifier.fillMaxWidth().background(Palette.Card, RoundedCornerShape(14.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (t.packages.isEmpty()) Text("No app chosen yet", color = Palette.Muted, fontSize = 16.sp)
+            t.packages.forEach { pkg ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    AppIcon(pkg, 32.dp)
+                    Text(AppLauncher.label(context, pkg), color = Palette.Text, fontSize = 17.sp, modifier = Modifier.weight(1f).padding(start = 10.dp))
+                    if (t.kind == TileKind.FOLDER) {
+                        IconButton(onClick = { t = t.copy(packages = t.packages - pkg) }) {
+                            Icon(Icons.Outlined.Close, contentDescription = "Remove", tint = Palette.Muted)
+                        }
+                    }
+                }
+            }
+            OutlinedButton(onClick = { picking = true }, modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    when {
+                        t.kind == TileKind.FOLDER -> "Choose apps"
+                        t.packages.isEmpty() -> "Choose app"
+                        else -> "Change app"
+                    },
+                    color = Palette.Text,
+                )
+            }
+        }
+
+        Text("Picture", color = Palette.Muted, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            TileIcon.entries.forEach { ic ->
+                Box(
+                    Modifier
+                        .size(52.dp)
+                        .background(Palette.Card, RoundedCornerShape(12.dp))
+                        .border(2.dp, if (ic == t.icon) Palette.Accent else Palette.CardBorder, RoundedCornerShape(12.dp))
+                        .clickable { t = t.copy(icon = ic) },
+                    contentAlignment = Alignment.Center,
+                ) { Icon(ic.vector(), contentDescription = ic.name.lowercase(), tint = Palette.tile(t.color).ink) }
+            }
+        }
+
+        Text("Colour", color = Palette.Muted, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            TileColor.entries.forEach { c ->
+                val colors = Palette.tile(c)
+                Box(
+                    Modifier
+                        .size(44.dp)
+                        .background(colors.fill, CircleShape)
+                        .border(if (c == t.color) 4.dp else 2.dp, if (c == t.color) Palette.Accent else colors.border, CircleShape)
+                        .clickable { t = t.copy(color = c) },
+                )
+            }
+        }
+
+        Spacer(Modifier.height(6.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            OutlinedButton(onClick = onCancel, modifier = Modifier.weight(1f)) { Text("Cancel", color = Palette.Text) }
+            Button(
+                onClick = { onSave(t.copy(label = t.label.trim().ifBlank { "Tile" })) },
+                enabled = t.packages.isNotEmpty(),
+                modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.buttonColors(containerColor = Palette.Accent, contentColor = Palette.OnAccent),
+            ) { Text("Save", fontWeight = FontWeight.Bold) }
+        }
+        if (!isNew) {
+            TextButton(onClick = onDelete) { Text("Remove this tile", color = Palette.Danger) }
+        }
+    }
+}
+
+/** Lists installed apps. Single mode returns on the first tap; multi mode keeps a checked list. */
+@Composable
+private fun AppPicker(multi: Boolean, selected: List<String>, onDone: (List<String>) -> Unit, onCancel: () -> Unit) {
+    val context = LocalContext.current
+    val apps: List<AppInfo> = remember { AppLauncher.installedApps(context) }
+    var query by remember { mutableStateOf("") }
+    var picked by remember { mutableStateOf(selected) }
+    BackHandler { onCancel() }
+
+    Column(Modifier.fillMaxSize().background(Palette.Bg).systemBarsPadding().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(if (multi) "Choose apps" else "Choose an app", color = Palette.Text, fontSize = 26.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            if (multi) {
+                Button(onClick = { onDone(picked) }, colors = ButtonDefaults.buttonColors(containerColor = Palette.Accent, contentColor = Palette.OnAccent)) {
+                    Text("Done", fontWeight = FontWeight.Bold)
+                }
+            } else {
+                TextButton(onClick = onCancel) { Text("Cancel", color = Palette.Soft) }
+            }
+        }
+        OutlinedTextField(value = query, onValueChange = { query = it }, label = { Text("Search") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        val shown = apps.filter { query.isBlank() || it.label.contains(query.trim(), ignoreCase = true) }
+        LazyColumn(Modifier.weight(1f)) {
+            items(shown, key = { it.pkg }) { app ->
+                val on = app.pkg in picked
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            if (multi) picked = if (on) picked - app.pkg else picked + app.pkg
+                            else onDone(listOf(app.pkg))
+                        }
+                        .padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (multi) Checkbox(checked = on, onCheckedChange = { picked = if (on) picked - app.pkg else picked + app.pkg })
+                    AppIcon(app.pkg, 36.dp)
+                    Text(app.label, color = Palette.Text, fontSize = 18.sp, modifier = Modifier.padding(start = 12.dp))
+                }
+            }
+        }
+    }
+}
