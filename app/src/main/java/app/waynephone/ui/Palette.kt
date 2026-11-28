@@ -16,6 +16,8 @@ object Palette {
     val OnAccent = Color(0xFF1A1406)
     val AccentBg = Color(0xFF231E10)
     val AccentLine = Color(0xFF3A3320)
+    /** The "See all recent messages" strip at the bottom of the home card. */
+    val SeeAll = Color(0xFF252D38)
     val Blue = Color(0xFF6FB1FF)
     val Danger = Color(0xFFFF7B72)
     /** Clock page: neutral panels like home's cards; colour only on titles and accents. */

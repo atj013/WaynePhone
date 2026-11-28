@@ -59,6 +59,7 @@ class UnreadListener : NotificationListenerService() {
 
     override fun onListenerDisconnected() {
         UnreadStore.set(emptyList())
+        ClockTimerStore.clear()
         requestRebind(ComponentName(this, UnreadListener::class.java))
     }
 
@@ -68,6 +69,7 @@ class UnreadListener : NotificationListenerService() {
     private fun refresh() {
         val all = runCatching { activeNotifications }.getOrNull().orEmpty()
         UnreadStore.set(all.mapNotNull { parse(it) }.sortedByDescending { it.time })
+        ClockTimerStore.update(all.toList())
     }
 
     private fun parse(sbn: StatusBarNotification): Unread? {

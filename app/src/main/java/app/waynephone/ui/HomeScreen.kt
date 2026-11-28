@@ -172,8 +172,8 @@ private fun NewCard(
         Modifier
             .fillMaxWidth()
             .clip(Round22)
-            .background(Palette.AccentBg, Round22)
-            .border(3.dp, Palette.Accent, Round22),
+            .background(Palette.Card, Round22)
+            .border(2.dp, Palette.CardBorder, Round22),
     ) {
         Row(
             Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
@@ -181,10 +181,10 @@ private fun NewCard(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Box(Modifier.size(12.dp).background(Palette.Accent, CircleShape))
-            Text("$total NEW", color = Palette.Accent, fontSize = 20.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
+            Text("$total NEW", color = Palette.Soft, fontSize = 20.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
         }
         groups.take(MAX_UNREAD).forEachIndexed { i, g ->
-            if (i > 0) Box(Modifier.fillMaxWidth().height(2.dp).background(Palette.AccentLine))
+            if (i > 0) Box(Modifier.fillMaxWidth().height(2.dp).background(Palette.CardBorder))
             UnreadRow(now, zone, g, onOpen, flat = true)
         }
         if (groups.size > MAX_UNREAD) {
@@ -192,12 +192,12 @@ private fun NewCard(
                 Modifier
                     .fillMaxWidth()
                     .heightIn(min = 60.dp)
-                    .bigTap(RoundedCornerShape(0.dp), Palette.Accent, pressed = Color(0xFFE0A92E)) { onSeeAll() },
+                    .bigTap(RoundedCornerShape(0.dp), Palette.SeeAll, pressed = Palette.Pressed) { onSeeAll() },
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("See all $total new", color = Palette.OnAccent, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = Palette.OnAccent, modifier = Modifier.size(30.dp))
+                Text("See all recent messages", color = Palette.Text, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = Palette.Accent, modifier = Modifier.size(30.dp))
             }
         }
     }
@@ -215,7 +215,7 @@ fun UnreadRow(now: Long, zone: ZoneId, g: UnreadGroup, onOpen: (Unread) -> Unit,
         Modifier
             .fillMaxWidth()
             .heightIn(min = 80.dp)
-            .bigTap(if (flat) RoundedCornerShape(0.dp) else Round16, if (flat) Palette.AccentBg else Palette.Card) { onOpen(u) }
+            .bigTap(if (flat) RoundedCornerShape(0.dp) else Round16, if (flat) Palette.Card else Palette.Card) { onOpen(u) }
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.Top,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -328,8 +328,12 @@ private fun ComingUp(now: Long, zone: ZoneId, events: List<Event>, onEvent: (Eve
 
 @Composable
 private fun TileGrid(tiles: List<Tile>, unread: List<Unread>, onTile: (Tile) -> Unit, modifier: Modifier) {
+    // At least two rows high, filled from the bottom: with only Phone and Messaging they sit on
+    // the bottom row (easiest to reach) and the row above stays free for future folders.
+    val rows = tiles.chunked(2)
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        tiles.chunked(2).forEach { row ->
+        repeat(maxOf(0, 2 - rows.size)) { Spacer(Modifier.fillMaxWidth().weight(1f)) }
+        rows.forEach { row ->
             Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 row.forEach { t ->
                     TileButton(t, unread.count { it.pkg in t.packages }, onTile, Modifier.weight(1f))

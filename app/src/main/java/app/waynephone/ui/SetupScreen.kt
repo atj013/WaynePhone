@@ -215,7 +215,7 @@ fun SetupScreen(
             ) { AppLauncher.start(context, PhoneHelp.accessibilitySettings()) }
         }
 
-        item { Section("Home tiles (top to bottom, two per row)") }
+        item { Section("Home tiles (two per row, bottom row last)") }
         items(tiles, key = { it.id }) { t ->
             val i = tiles.indexOf(t)
             Row(
