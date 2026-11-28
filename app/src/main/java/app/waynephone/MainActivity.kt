@@ -198,7 +198,7 @@ private fun Root(homePresses: Int) {
                     )
                 }
                 Screen.Help -> CompositionLocalProvider(LocalDensity provides wayneDensity) {
-                    HelpScreen(Prefs.helperName(context), Prefs.helperNumber(context), onHome = { screen = Screen.Home })
+                    HelpScreen(onHome = { screen = Screen.Home })
                 }
                 Screen.Setup -> CompositionLocalProvider(LocalDensity provides setupDensity) {
                     SetupScreen(

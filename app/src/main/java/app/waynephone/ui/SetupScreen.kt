@@ -132,6 +132,7 @@ fun SetupScreen(
     val hasNotif = remember(checks) { UnreadStore.hasAccess(context) }
     val hasCalendar = remember(checks) { CalendarRepo.hasPermission(context) }
     val hasDnd = remember(checks) { PhoneHelp.canControlDnd(context) }
+    val hasRestart = remember(checks) { PhoneHelp.canRestart(context) }
 
     LazyColumn(
         Modifier.fillMaxSize().background(Palette.Bg).systemBarsPadding(),
@@ -192,6 +193,14 @@ fun SetupScreen(
                 if (hasDnd) "Phone help can turn Do Not Disturb off" else "Lets Phone help turn Do Not Disturb off",
                 hasDnd, "Allow",
             ) { AppLauncher.start(context, PhoneHelp.dndAccessSettings()) }
+        }
+        item {
+            StatusRow(
+                "Restart button",
+                if (hasRestart) "Phone help's Restart opens the power menu"
+                else "Optional. Accessibility, Installed apps, Wayne Home restart button. Without it, Restart shows the button steps.",
+                hasRestart, "Turn on",
+            ) { AppLauncher.start(context, PhoneHelp.accessibilitySettings()) }
         }
 
         item { Section("Home tiles (top to bottom, two per row)") }
@@ -256,7 +265,9 @@ fun SetupScreen(
         item { WeatherPicker(place, onPlace) }
 
         item { Section("Phone help page") }
-        item { HelperPicker(onPreviewHelp) }
+        item {
+            OutlinedButton(onClick = onPreviewHelp, modifier = Modifier.fillMaxWidth()) { Text("Open Phone help to try it", color = Palette.Text) }
+        }
 
         item { Section("Home screen") }
         item {
@@ -515,26 +526,3 @@ private fun WeatherPicker(place: Place?, onPlace: (Place?) -> Unit) {
     }
 }
 
-/** The "Call ... for help" person on Phone help, and a way to try the page. */
-@Composable
-private fun HelperPicker(onPreview: () -> Unit) {
-    val context = LocalContext.current
-    var name by remember { mutableStateOf(Prefs.helperName(context).orEmpty()) }
-    var number by remember { mutableStateOf(Prefs.helperNumber(context).orEmpty()) }
-    Column(
-        Modifier.fillMaxWidth().background(Palette.Card, RoundedCornerShape(14.dp)).padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text("Who \"Call for help\" rings. Leave blank to hide the button.", color = Palette.Muted, fontSize = 14.sp)
-        OutlinedTextField(
-            value = name, onValueChange = { name = it.take(14); Prefs.setHelper(context, name, number) },
-            label = { Text("Name (e.g. Linda)") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-        )
-        OutlinedTextField(
-            value = number, onValueChange = { number = it.take(20); Prefs.setHelper(context, name, number) },
-            label = { Text("Phone number") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Phone),
-        )
-        OutlinedButton(onClick = onPreview, modifier = Modifier.fillMaxWidth()) { Text("Open Phone help to try it", color = Palette.Text) }
-    }
-}

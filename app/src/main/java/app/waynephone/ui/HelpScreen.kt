@@ -20,12 +20,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AirplanemodeActive
-import androidx.compose.material.icons.outlined.BatteryStd
-import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.FlashlightOn
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -57,7 +56,7 @@ import kotlinx.coroutines.delay
  * problems; tapping one fixes it, or opens Android's own switch where an app isn't allowed to.
  */
 @Composable
-fun HelpScreen(helperName: String?, helperNumber: String?, onHome: () -> Unit) {
+fun HelpScreen(onHome: () -> Unit) {
     val context = LocalContext.current
     var tick by remember { mutableIntStateOf(0) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { tick++ }
@@ -65,6 +64,7 @@ fun HelpScreen(helperName: String?, helperNumber: String?, onHome: () -> Unit) {
     LaunchedEffect(Unit) { while (true) { delay(2_000); tick++ } }
     val s = remember(tick) { PhoneHelp.read(context) }
     var torchOn by remember { mutableStateOf(false) }
+    var restartSteps by remember { mutableStateOf(false) }
 
     fun open(intent: android.content.Intent) {
         if (!AppLauncher.start(context, intent)) Toast.makeText(context, "Couldn't open that", Toast.LENGTH_SHORT).show()
@@ -129,17 +129,6 @@ fun HelpScreen(helperName: String?, helperNumber: String?, onHome: () -> Unit) {
             ) { open(PhoneHelp.airplaneSettings()) }
 
             HelpRow(
-                Icons.Outlined.BatteryStd, "Battery",
-                when {
-                    s.battery < 0 -> "Unknown"
-                    s.charging -> "${s.battery}%. Charging"
-                    s.battery <= 20 -> "${s.battery}%. Please charge it"
-                    else -> "${s.battery}%"
-                },
-                ok = s.charging || s.battery > 20 || s.battery < 0, action = null,
-            ) { }
-
-            HelpRow(
                 Icons.Outlined.FlashlightOn, "Flashlight",
                 if (torchOn) "On" else "Off",
                 ok = true, action = if (torchOn) "Turn off" else "Turn on", calmAction = true,
@@ -147,21 +136,23 @@ fun HelpScreen(helperName: String?, helperNumber: String?, onHome: () -> Unit) {
                 if (PhoneHelp.torch(context, !torchOn)) torchOn = !torchOn
             }
 
-            if (helperName != null && helperNumber != null) {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 80.dp)
-                        .bigTap(RoundedCornerShape(22.dp), Palette.tile(TileColor.GREEN).fill, border = Palette.tile(TileColor.GREEN).border) {
-                            open(PhoneHelp.callHelper(helperNumber))
-                        }
-                        .padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
+            HelpRow(
+                Icons.Outlined.RestartAlt, "Restart phone",
+                "Fixes most odd problems",
+                ok = true, action = "Restart", calmAction = true,
+            ) {
+                if (!PhoneHelp.showPowerMenu()) restartSteps = !restartSteps
+            }
+            if (restartSteps) {
+                // No restart helper turned on: say how to do it by hand (A54: side key + volume down).
+                Column(
+                    Modifier.fillMaxWidth().background(Palette.Card, RoundedCornerShape(20.dp)).padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Icon(Icons.Outlined.Call, contentDescription = null, tint = Palette.tile(TileColor.GREEN).ink, modifier = Modifier.size(30.dp))
-                    Spacer(Modifier.width(12.dp))
-                    Text("Call $helperName for help", color = Palette.Text, fontSize = 26.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("To restart:", color = Palette.Text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Text("1. Press and hold the side button and the volume-down button together for 2 seconds.", color = Palette.Soft, fontSize = 21.sp, lineHeight = 27.sp)
+                    Text("2. Tap Restart, then tap Restart again.", color = Palette.Soft, fontSize = 21.sp, lineHeight = 27.sp)
+                    Text("The phone comes back to this home screen in about a minute.", color = Palette.Muted, fontSize = 19.sp, lineHeight = 25.sp)
                 }
             }
         }

@@ -8,9 +8,9 @@ messages and missed calls shown front and center so they don't get lost in the n
 - **Tiles** open one app or a folder of apps. It starts with Phone and Messaging (WhatsApp, Text
   messages); more folders get added in Setup once we know what else Wayne uses.
 - **Nothing new:** a calm "No new messages or calls" line, and the calendar shows the next 3 events.
-- **Phone help:** Wi-Fi, internet, ringer, Do Not Disturb, airplane mode and battery in plain
-  words. Yellow rows are problems; tapping fixes them, or opens Android's own switch where apps
-  aren't allowed to (Wi-Fi, data, airplane mode). Also a flashlight and a "Call … for help" button.
+- **Phone help:** Wi-Fi, internet, ringer, Do Not Disturb and airplane mode in plain words.
+  Yellow rows are problems; tapping fixes them, or opens Android's own switch where apps aren't
+  allowed to (Wi-Fi, data, airplane mode). Also a flashlight and Restart phone.
   How Wayne opens it is still to decide; for now it's under Setup.
 - **Setup (family only):** tap the clock 7 times, then the PIN. Change what tiles open, add
   folders, pick which apps count as "new", turn the calendar on or off.
@@ -48,6 +48,9 @@ which wipes Wayne's tile setup.
      settings**, and try **Turn on** again.
    - **Calendar → Allow**.
    - **Do not disturb control → Allow** (lets Phone help turn Do Not Disturb off).
+   - Optional: **Restart button → Turn on**, then Installed apps → Wayne Home restart button.
+     This lets Restart open the power menu (it may also need "Allow restricted settings").
+     Without it, Restart shows the side-button steps instead.
 4. Under **Weather**, type his town and tap **Find**, then pick it (Open-Meteo, no account needed).
 5. Check the tiles and the Messaging folder, and tick the apps under **Show new messages from**.
 6. In Samsung's battery settings, make sure Wayne Home isn't in "Sleeping apps" or "Deep sleeping apps".

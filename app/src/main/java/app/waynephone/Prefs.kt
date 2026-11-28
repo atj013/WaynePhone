@@ -43,13 +43,6 @@ object Prefs {
         e.apply()
     }
 
-    /** Who the "Call ... for help" button on Phone help rings. Null name or number hides it. */
-    fun helperName(c: Context): String? = p(c).getString("helperName", null)?.takeIf { it.isNotBlank() }
-    fun helperNumber(c: Context): String? = p(c).getString("helperNumber", null)?.takeIf { it.isNotBlank() }
-    fun setHelper(c: Context, name: String, number: String) {
-        p(c).edit().putString("helperName", name.trim()).putString("helperNumber", number.trim()).apply()
-    }
-
     /** The Setup PIN, or null before one has been chosen. */
     fun pin(c: Context): String? = p(c).getString("pin", null)
     fun setPin(c: Context, pin: String) {

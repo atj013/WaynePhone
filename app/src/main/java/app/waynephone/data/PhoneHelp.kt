@@ -1,17 +1,16 @@
 package app.waynephone.data
 
+import android.accessibilityservice.AccessibilityService
 import android.app.NotificationManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.media.AudioManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
-import android.net.Uri
 import android.net.wifi.WifiManager
-import android.os.BatteryManager
 import android.provider.Settings
 
 /** The things that most often make a phone "stop working", in one snapshot. */
@@ -23,8 +22,6 @@ data class PhoneStatus(
     val ringerOn: Boolean,
     val dndOn: Boolean,
     val airplaneOn: Boolean,
-    val battery: Int,
-    val charging: Boolean,
 )
 
 /**
@@ -42,10 +39,6 @@ object PhoneHelp {
         val onCell = caps?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true
         val audio = c.getSystemService(AudioManager::class.java)
         val nm = c.getSystemService(NotificationManager::class.java)
-        val batt = c.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-        val level = batt?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
-        val scale = batt?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
-        val plugged = (batt?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0
         return PhoneStatus(
             wifiOn = wifi?.isWifiEnabled == true,
             wifiConnected = onWifi,
@@ -60,8 +53,6 @@ object PhoneHelp {
             dndOn = nm != null && nm.currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_ALL &&
                 nm.currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_UNKNOWN,
             airplaneOn = Settings.Global.getInt(c.contentResolver, Settings.Global.AIRPLANE_MODE_ON, 0) == 1,
-            battery = if (level >= 0 && scale > 0) level * 100 / scale else -1,
-            charging = plugged,
         )
     }
 
@@ -105,6 +96,38 @@ object PhoneHelp {
         true
     }.getOrDefault(false)
 
-    /** Opens the phone app with the helper's number ready; he presses the green button. */
-    fun callHelper(number: String) = Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null))
+    /** Whether the restart helper (an accessibility service) is turned on in Android settings. */
+    fun canRestart(c: Context): Boolean {
+        val on = Settings.Secure.getString(c.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
+        return on.split(':').any { ComponentName.unflattenFromString(it)?.let { cn -> cn.packageName == c.packageName && cn.className == RestartHelper::class.java.name } == true }
+    }
+
+    fun accessibilitySettings() = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+
+    /** Opens Android's power menu (Restart / Power off). False if the helper isn't on. */
+    fun showPowerMenu(): Boolean = RestartHelper.powerMenu()
+}
+
+/**
+ * Only job: open Android's power menu so Phone help can offer "Restart". Apps can't restart a
+ * phone themselves; an accessibility service may show the menu, and Wayne taps Restart there.
+ * It reads nothing from the screen.
+ */
+class RestartHelper : AccessibilityService() {
+    override fun onServiceConnected() {
+        instance = this
+    }
+
+    override fun onUnbind(intent: Intent?): Boolean {
+        instance = null
+        return super.onUnbind(intent)
+    }
+
+    override fun onAccessibilityEvent(event: android.view.accessibility.AccessibilityEvent?) = Unit
+    override fun onInterrupt() = Unit
+
+    companion object {
+        private var instance: RestartHelper? = null
+        fun powerMenu(): Boolean = instance?.performGlobalAction(GLOBAL_ACTION_POWER_DIALOG) == true
+    }
 }
