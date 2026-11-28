@@ -41,14 +41,14 @@ fun FolderScreen(tile: Tile, unread: List<Unread>, onApp: (String) -> Unit) {
             .background(Palette.Bg)
             .systemBarsPadding()
             .padding(horizontal = 20.dp, vertical = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(horizontal = 6.dp)) {
             Icon(tile.icon.vector(), contentDescription = null, tint = colors.ink, modifier = Modifier.size(40.dp))
             Text(tile.label, color = Palette.Text, fontSize = 40.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()),
+            Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             tile.packages.forEach { pkg ->
@@ -96,7 +96,7 @@ fun AllNewScreen(now: Long, unread: List<Unread>, onOpen: (Unread) -> Unit) {
             .background(Palette.Bg)
             .systemBarsPadding()
             .padding(horizontal = 20.dp, vertical = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
     ) {
         Column(Modifier.padding(horizontal = 6.dp)) {
             Text(
@@ -106,7 +106,7 @@ fun AllNewScreen(now: Long, unread: List<Unread>, onOpen: (Unread) -> Unit) {
             if (unread.isNotEmpty()) Text("Tap one to open it.", color = Palette.Soft, fontSize = 20.sp)
         }
         Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()),
+            Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             groups.forEach { g -> UnreadRow(now, zone, g, onOpen) }
