@@ -114,7 +114,7 @@ fun ClockScreen(now: Long) {
                     }
                 }
             }
-            BigButton("Add or change alarms", Palette.AlarmPanel, orange.border, orange.ink) { open(AlarmClock.ACTION_SHOW_ALARMS) }
+            BigButton("Add or change alarms", Palette.Card, Palette.CardBorder, orange.ink) { open(AlarmClock.ACTION_SHOW_ALARMS) }
         }
 
         Panel("Timer", Icons.Outlined.Timer, teal.ink, Palette.TimerPanel, Palette.TimerPanelLine) {
@@ -145,7 +145,7 @@ fun ClockScreen(now: Long) {
                 )
                 StepButton("+", teal, enabled = step < STEPS.lastIndex) { step++ }
             }
-            BigButton("Start ${label(STEPS[step])} timer", teal.fill, teal.border, Palette.Text) { startTimer(STEPS[step]) }
+            BigButton("Start ${label(STEPS[step])} timer", teal.ink, teal.border, Palette.Bg) { startTimer(STEPS[step]) }
         }
     }
 }
@@ -175,7 +175,7 @@ private fun StepButton(sign: String, c: Palette.TileColors, enabled: Boolean, on
         sign, color = if (enabled) Palette.Text else Palette.Muted, fontSize = 36.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
         modifier = Modifier
             .size(76.dp)
-            .bigTap(RoundedCornerShape(18.dp), c.fill, pressed = c.border, border = c.border) { if (enabled) onTap() }
+            .bigTap(RoundedCornerShape(18.dp), Palette.Card, border = Palette.CardBorder) { if (enabled) onTap() }
             .padding(top = 10.dp),
     )
 }

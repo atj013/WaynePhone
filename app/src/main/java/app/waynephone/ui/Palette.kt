@@ -18,12 +18,12 @@ object Palette {
     val AccentLine = Color(0xFF3A3320)
     val Blue = Color(0xFF6FB1FF)
     val Danger = Color(0xFFFF7B72)
-    /** Section panels on the clock page: a dark wash of the orange and teal tile colours. */
-    val AlarmPanel = Color(0xFF1E1813)
-    val AlarmPanelLine = Color(0xFF4A3A2A)
-    val AlarmList = Color(0xFF2A2018)
-    val TimerPanel = Color(0xFF111D1E)
-    val TimerPanelLine = Color(0xFF23484A)
+    /** Clock page: neutral panels like home's cards; colour only on titles and accents. */
+    val AlarmPanel = Color(0xFF161B22)
+    val AlarmPanelLine = Color(0xFF2E3744)
+    val AlarmList = Color(0xFF1C222B)
+    val TimerPanel = Color(0xFF161B22)
+    val TimerPanelLine = Color(0xFF2E3744)
 
     data class TileColors(val fill: Color, val border: Color, val ink: Color)
 
