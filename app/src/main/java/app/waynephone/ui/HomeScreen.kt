@@ -27,6 +27,7 @@ import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -75,6 +76,10 @@ fun HomeScreen(
     onWeatherTap: (() -> Unit)?,
     /** Hidden: seven quick taps on the date open Setup. */
     onDateTap: () -> Unit,
+    /** Watched settings that aren't as expected ("Wi-Fi is off"); empty hides the alert. */
+    alerts: List<String> = emptyList(),
+    /** Opens Quick Settings, where each one can be fixed. */
+    onAlertTap: () -> Unit = {},
 ) {
     val groups = remember(unread) { groupUnread(unread) }
     val zone = ZoneId.systemDefault()
@@ -87,10 +92,11 @@ fun HomeScreen(
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         Clock(now, zone, weather, onClockTap, onWeatherTap, onDateTap)
+        if (alerts.isNotEmpty()) SettingsAlert(alerts, onAlertTap)
         if (groups.isEmpty()) {
             AllCaughtUp()
             // Nothing new: the calendar gets the room instead.
-            if (!events.isNullOrEmpty()) ComingUp(now, zone, events.take(3), onEvent)
+            if (!events.isNullOrEmpty()) ComingUp(now, zone, events.take(if (alerts.isEmpty()) 3 else 2), onEvent)
         } else {
             NewCard(now, zone, groups, unread.size, onUnread, onSeeAll)
             if (!events.isNullOrEmpty()) NextEvent(now, zone, events.first(), onEvent)
@@ -274,6 +280,26 @@ private fun appWord(pkg: String): String {
         pkg == Defaults.MESSENGER -> "Messenger"
         Defaults.isSms(c, pkg) -> "Text"
         else -> app.waynephone.AppLauncher.label(c, pkg)
+    }
+}
+
+/** A phone setting isn't as expected (ringer off, Wi-Fi off...). Tapping opens Quick Settings. */
+@Composable
+private fun SettingsAlert(alerts: List<String>, onTap: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .bigTap(Round22, Palette.Card, border = Palette.AccentLine) { onTap() }
+            .padding(horizontal = 18.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Icon(Icons.Outlined.WarningAmber, contentDescription = null, tint = Palette.Accent, modifier = Modifier.size(32.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            alerts.forEach { Text(it, color = Palette.Text, fontSize = 22.sp, fontWeight = FontWeight.Bold) }
+            Text("Tap to fix", color = Palette.Muted, fontSize = 18.sp)
+        }
+        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = Palette.Accent, modifier = Modifier.size(30.dp))
     }
 }
 

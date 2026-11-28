@@ -29,6 +29,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import app.waynephone.data.PhoneHelp
+import app.waynephone.data.alerts
 import app.waynephone.data.CalendarRepo
 import app.waynephone.data.Event
 import app.waynephone.data.Unread
@@ -140,6 +142,16 @@ private fun Root(homePresses: Int) {
 
     LaunchedEffect(homePresses) { screen = Screen.Home }
 
+    // Settings family expects (ringer on, Wi-Fi on...): re-checked every few seconds on home.
+    var watch by remember { mutableStateOf(Prefs.watch(context)) }
+    var alerts by remember { mutableStateOf(emptyList<String>()) }
+    LaunchedEffect(screen == Screen.Home, resumes, watch) {
+        while (screen == Screen.Home) {
+            alerts = PhoneHelp.read(context).alerts(watch)
+            delay(3_000)
+        }
+    }
+
     var taps by remember { mutableStateOf(listOf<Long>()) }
     val onDateTap = {
         val t = System.currentTimeMillis()
@@ -188,6 +200,8 @@ private fun Root(homePresses: Int) {
                         onClockTap = { screen = Screen.Clock },
                         onWeatherTap = weatherApp?.let { pkg -> { AppLauncher.launch(context, pkg); Unit } },
                         onDateTap = onDateTap,
+                        alerts = alerts,
+                        onAlertTap = { screen = Screen.Help },
                     )
                 }
                 is Screen.Folder -> CompositionLocalProvider(LocalDensity provides wayneDensity) {
@@ -232,6 +246,8 @@ private fun Root(homePresses: Int) {
                         onMaxAgeHours = { maxAgeHours = it; Prefs.setMaxAgeHours(context, it) },
                         showCalendar = showCalendar,
                         onShowCalendar = { showCalendar = it; Prefs.setShowCalendar(context, it) },
+                        watch = watch,
+                        onWatch = { watch = it; Prefs.setWatch(context, it) },
                         onPreviewHelp = { screen = Screen.Help },
                         onCalendarGranted = { calendarGrants++ },
                         onDone = { screen = Screen.Home },

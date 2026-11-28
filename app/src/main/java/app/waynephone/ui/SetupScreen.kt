@@ -70,6 +70,7 @@ import app.waynephone.TileColor
 import app.waynephone.TileIcon
 import app.waynephone.TileKind
 import app.waynephone.Prefs
+import app.waynephone.data.Watch
 import app.waynephone.data.CalendarRepo
 import app.waynephone.data.PhoneHelp
 import app.waynephone.data.HereLocation
@@ -101,6 +102,8 @@ fun SetupScreen(
     onWeatherApp: (String?) -> Unit,
     showCalendar: Boolean,
     onShowCalendar: (Boolean) -> Unit,
+    watch: Set<Watch>,
+    onWatch: (Set<Watch>) -> Unit,
     onPreviewHelp: () -> Unit,
     onCalendarGranted: () -> Unit,
     onDone: () -> Unit,
@@ -332,6 +335,19 @@ fun SetupScreen(
                 )
                 if (weatherApp != null) TextButton(onClick = { onWeatherApp(null) }) { Text("Clear", color = Palette.Muted) }
                 TextButton(onClick = { pickingWeatherApp = true }) { Text(if (weatherApp == null) "Choose app" else "Change", color = Palette.Accent) }
+            }
+        }
+
+        item { Section("Alert on the home screen when these change") }
+        Watch.entries.forEach { w ->
+            item {
+                Row(
+                    Modifier.fillMaxWidth().background(Palette.Card, RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(w.label, color = Palette.Text, fontSize = 17.sp, modifier = Modifier.weight(1f))
+                    Switch(checked = w in watch, onCheckedChange = { on -> onWatch(if (on) watch + w else watch - w) })
+                }
             }
         }
 

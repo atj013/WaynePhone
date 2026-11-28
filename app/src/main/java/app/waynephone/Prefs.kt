@@ -66,4 +66,14 @@ object Prefs {
     fun setTimerEnd(c: Context, at: Long) {
         p(c).edit().putLong("timerEnd", at).apply()
     }
+
+    /** Settings that raise a home-screen alert when they aren't as expected. All on at first. */
+    fun watch(c: Context): Set<app.waynephone.data.Watch> =
+        p(c).getStringSet("watch", null)
+            ?.mapNotNull { n -> app.waynephone.data.Watch.entries.firstOrNull { it.name == n } }?.toSet()
+            ?: app.waynephone.data.Watch.entries.toSet()
+
+    fun setWatch(c: Context, w: Set<app.waynephone.data.Watch>) {
+        p(c).edit().putStringSet("watch", w.map { it.name }.toSet()).apply()
+    }
 }

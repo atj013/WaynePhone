@@ -220,3 +220,30 @@ class RestartHelper : AccessibilityService() {
         }
     }
 }
+
+/** The settings family expects; any that differ show as an alert on the home screen. */
+enum class Watch(val label: String) {
+    RINGER("Ringer on Ring"),
+    WIFI("Wi-Fi on"),
+    DATA("Mobile data on"),
+    AIRPLANE("Airplane mode off"),
+    DND("Do Not Disturb off"),
+}
+
+/** One plain line per watched setting that isn't as expected, most serious first. */
+fun PhoneStatus.alerts(watch: Set<Watch>): List<String> = buildList {
+    if (Watch.AIRPLANE in watch && airplaneOn) add("Airplane mode is on")
+    if (Watch.RINGER in watch && !ringerOn) add(
+        when (ringerMode) {
+            AudioManager.RINGER_MODE_VIBRATE -> "Ringer is on vibrate"
+            AudioManager.RINGER_MODE_SILENT -> "Ringer is off"
+            else -> "Ringer volume is all the way down"
+        },
+    )
+    if (Watch.DND in watch && dndOn) add("Do Not Disturb is on")
+    // In airplane mode these are off too; one line for that is enough.
+    if (!airplaneOn) {
+        if (Watch.WIFI in watch && !wifiOn) add("Wi-Fi is off")
+        if (Watch.DATA in watch && !mobileDataOn) add("Mobile data is off")
+    }
+}
