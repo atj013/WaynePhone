@@ -7,6 +7,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -99,14 +102,19 @@ fun ClockScreen(now: Long) {
         }
 
         Panel("Alarms", Icons.Outlined.Alarm, orange.ink, Palette.AlarmPanel, Palette.AlarmPanelLine) {
-            // Each alarm, and the whole list, opens the Clock app's alarms.
+            // One list; each alarm, and the button, opens the Clock app's alarms.
             if (alarms.times.isEmpty()) {
-                AlarmRow("No alarms set", orange) { open(AlarmClock.ACTION_SHOW_ALARMS) }
+                Text("No alarms set", color = Palette.Soft, fontSize = 24.sp, modifier = Modifier.padding(start = 2.dp))
             } else {
                 if (!alarms.complete) Text("Next alarm", color = Palette.Muted, fontSize = 20.sp, modifier = Modifier.padding(start = 2.dp))
-                alarms.times.forEach { t -> AlarmRow(TimeText.event(t, false, now, zone), orange) { open(AlarmClock.ACTION_SHOW_ALARMS) } }
+                Column(Modifier.fillMaxWidth().background(Palette.AlarmList, RoundedCornerShape(18.dp))) {
+                    alarms.times.forEachIndexed { i, t ->
+                        if (i > 0) Box(Modifier.fillMaxWidth().height(2.dp).background(Palette.AlarmPanelLine))
+                        AlarmRow(t, now, zone, orange.ink) { open(AlarmClock.ACTION_SHOW_ALARMS) }
+                    }
+                }
             }
-            BigButton("Add or change alarms", orange.fill, orange.border, Palette.Text) { open(AlarmClock.ACTION_SHOW_ALARMS) }
+            BigButton("Add or change alarms", Palette.AlarmPanel, orange.border, orange.ink) { open(AlarmClock.ACTION_SHOW_ALARMS) }
         }
 
         Panel("Timer", Icons.Outlined.Timer, teal.ink, Palette.TimerPanel, Palette.TimerPanelLine) {
@@ -143,15 +151,22 @@ fun ClockScreen(now: Long) {
 }
 
 @Composable
-private fun AlarmRow(text: String, c: Palette.TileColors, onTap: () -> Unit) {
-    Text(
-        text, color = Palette.Text, fontSize = 26.sp, fontWeight = FontWeight.Bold,
-        modifier = Modifier
+private fun AlarmRow(t: Long, now: Long, zone: ZoneId, dayInk: Color, onTap: () -> Unit) {
+    val today = java.time.Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+    val day = TimeText.day(java.time.Instant.ofEpochMilli(t).atZone(zone).toLocalDate(), today)
+    Row(
+        Modifier
             .fillMaxWidth()
-            .heightIn(min = 72.dp)
-            .bigTap(RoundedCornerShape(16.dp), Palette.AlarmPanel, border = c.border) { onTap() }
-            .padding(horizontal = 16.dp, vertical = 18.dp),
-    )
+            .heightIn(min = 76.dp)
+            .bigTap(RoundedCornerShape(18.dp), Palette.AlarmList) { onTap() }
+            .padding(horizontal = 18.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.Bottom,
+    ) {
+        Text(TimeText.clock(t, zone), color = Palette.Text, fontSize = 34.sp, fontWeight = FontWeight.Bold, lineHeight = 36.sp)
+        Text(TimeText.amPm(t, zone), color = Palette.Soft, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 6.dp, bottom = 3.dp))
+        Spacer(Modifier.weight(1f))
+        Text(day, color = dayInk, fontSize = 21.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 3.dp))
+    }
 }
 
 @Composable

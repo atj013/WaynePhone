@@ -21,6 +21,7 @@ object Palette {
     /** Section panels on the clock page: a dark wash of the orange and teal tile colours. */
     val AlarmPanel = Color(0xFF1E1813)
     val AlarmPanelLine = Color(0xFF4A3A2A)
+    val AlarmList = Color(0xFF2A2018)
     val TimerPanel = Color(0xFF111D1E)
     val TimerPanelLine = Color(0xFF23484A)
 
