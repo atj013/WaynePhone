@@ -1,6 +1,5 @@
 package app.waynephone.ui
 
-import android.app.AlarmManager
 import android.content.Intent
 import android.provider.AlarmClock
 import android.widget.Toast
@@ -26,6 +25,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -42,22 +42,24 @@ import app.waynephone.AppLauncher
 import app.waynephone.Prefs
 import app.waynephone.TileColor
 import app.waynephone.TimeText
+import app.waynephone.data.Alarms
 import java.time.ZoneId
 
 private const val SAMSUNG_CLOCK = "com.sec.android.app.clockpackage"
 
-/** Quick timer lengths, in minutes. */
-private val QUICK = listOf(5, 10, 15, 20, 30, 60)
+/** Timer lengths the minus / plus buttons step through, in minutes. */
+private val STEPS = listOf(1, 2, 3, 5, 10, 15, 20, 25, 30, 45, 60, 90, 120)
 
 /**
- * Opened by tapping the time on home. Shows the next alarm (Android only shares the next one,
- * not the whole list) and starts timers in the clock app with one tap.
+ * Opened by tapping the time on home. Lists the coming alarms (all of them where Samsung's Clock
+ * shares them, otherwise the next one) and starts timers in the clock app.
  */
 @Composable
 fun ClockScreen(now: Long) {
     val context = LocalContext.current
     val zone = ZoneId.systemDefault()
-    val next = context.getSystemService(AlarmManager::class.java)?.nextAlarmClock?.triggerTime
+    val alarms = remember(now / 60_000) { Alarms.upcoming(context, now) }
+    var step by remember { mutableIntStateOf(STEPS.indexOf(10)) }
     var timerEnd by remember { mutableLongStateOf(Prefs.timerEnd(context)) }
 
     fun open(action: String) {
@@ -97,52 +99,70 @@ fun ClockScreen(now: Long) {
         }
 
         Panel("Alarms", Icons.Outlined.Alarm, orange.ink, Palette.AlarmPanel, Palette.AlarmPanelLine) {
-            Column(Modifier.padding(horizontal = 2.dp)) {
-                Text("Next alarm", color = Palette.Muted, fontSize = 20.sp)
-                Text(
-                    if (next != null) TimeText.event(next, false, now, zone) else "None set",
-                    color = Palette.Text, fontSize = 32.sp, fontWeight = FontWeight.Bold, lineHeight = 36.sp,
-                )
+            // Each alarm, and the whole list, opens the Clock app's alarms.
+            if (alarms.times.isEmpty()) {
+                AlarmRow("No alarms set", orange) { open(AlarmClock.ACTION_SHOW_ALARMS) }
+            } else {
+                if (!alarms.complete) Text("Next alarm", color = Palette.Muted, fontSize = 20.sp, modifier = Modifier.padding(start = 2.dp))
+                alarms.times.forEach { t -> AlarmRow(TimeText.event(t, false, now, zone), orange) { open(AlarmClock.ACTION_SHOW_ALARMS) } }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                BigButton("Add alarm", orange.fill, orange.border, Palette.Text, Modifier.weight(1f)) { open(AlarmClock.ACTION_SET_ALARM) }
-                BigButton("Change alarms", orange.fill, orange.border, Palette.Text, Modifier.weight(1f)) { open(AlarmClock.ACTION_SHOW_ALARMS) }
-            }
+            BigButton("Add or change alarms", orange.fill, orange.border, Palette.Text) { open(AlarmClock.ACTION_SHOW_ALARMS) }
         }
 
         Panel("Timer", Icons.Outlined.Timer, teal.ink, Palette.TimerPanel, Palette.TimerPanelLine) {
             // A timer started from here that hasn't gone off yet.
             if (timerEnd > now) {
+                val left = ((timerEnd - now + 59_999) / 60_000).toInt()
                 Row(
                     Modifier
                         .fillMaxWidth()
                         .heightIn(min = 72.dp)
                         .bigTap(RoundedCornerShape(18.dp), Palette.AccentBg, border = Palette.Accent) { open(AlarmClock.ACTION_SHOW_TIMERS) }
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("Going off at ${TimeText.time(timerEnd, zone)}", color = Palette.Text, fontSize = 21.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    Column(Modifier.weight(1f)) {
+                        Text("${label(left)} left", color = Palette.Text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                        Text("Goes off at ${TimeText.time(timerEnd, zone)}", color = Palette.Soft, fontSize = 19.sp)
+                    }
                     Text("See it", color = Palette.Accent, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 }
             }
-            Text("Start a new timer", color = Palette.Muted, fontSize = 20.sp, modifier = Modifier.padding(start = 2.dp, top = 4.dp))
-            QUICK.chunked(3).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    row.forEach { m ->
-                        Text(
-                            label(m), color = Palette.Text, fontSize = 26.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 80.dp)
-                                .bigTap(RoundedCornerShape(18.dp), teal.fill, pressed = teal.border, border = teal.border) { startTimer(m) }
-                                .padding(vertical = 24.dp),
-                        )
-                    }
-                }
+            // Minus / length / plus, then start.
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                StepButton("−", teal, enabled = step > 0) { step-- }
+                Text(
+                    label(STEPS[step]), color = Palette.Text, fontSize = 30.sp, fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center, modifier = Modifier.weight(1f),
+                )
+                StepButton("+", teal, enabled = step < STEPS.lastIndex) { step++ }
             }
-            BigButton("Other time…", Palette.TimerPanel, teal.border, teal.ink) { open(AlarmClock.ACTION_SHOW_TIMERS) }
+            BigButton("Start ${label(STEPS[step])} timer", teal.fill, teal.border, Palette.Text) { startTimer(STEPS[step]) }
         }
     }
+}
+
+@Composable
+private fun AlarmRow(text: String, c: Palette.TileColors, onTap: () -> Unit) {
+    Text(
+        text, color = Palette.Text, fontSize = 26.sp, fontWeight = FontWeight.Bold,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 72.dp)
+            .bigTap(RoundedCornerShape(16.dp), Palette.AlarmPanel, border = c.border) { onTap() }
+            .padding(horizontal = 16.dp, vertical = 18.dp),
+    )
+}
+
+@Composable
+private fun StepButton(sign: String, c: Palette.TileColors, enabled: Boolean, onTap: () -> Unit) {
+    Text(
+        sign, color = if (enabled) Palette.Text else Palette.Muted, fontSize = 36.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
+        modifier = Modifier
+            .size(76.dp)
+            .bigTap(RoundedCornerShape(18.dp), c.fill, pressed = c.border, border = c.border) { if (enabled) onTap() }
+            .padding(top = 10.dp),
+    )
 }
 
 /** A titled, outlined section so alarms and timers read as two separate things. */

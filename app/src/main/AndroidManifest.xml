@@ -28,6 +28,9 @@
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="content" />
         </intent>
+        <!-- Samsung Clock's alarm list, read where One UI allows it (data/Alarms.kt). -->
+        <package android:name="com.sec.android.app.clockpackage" />
+        <provider android:authorities="com.samsung.sec.android.clockpackage" />
     </queries>
 
     <application
