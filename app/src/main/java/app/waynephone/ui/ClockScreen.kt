@@ -104,7 +104,10 @@ fun ClockScreen(now: Long) {
                     color = Palette.Text, fontSize = 32.sp, fontWeight = FontWeight.Bold, lineHeight = 36.sp,
                 )
             }
-            BigButton("See all alarms", orange.fill, orange.border, Palette.Text) { open(AlarmClock.ACTION_SHOW_ALARMS) }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                BigButton("Add alarm", orange.fill, orange.border, Palette.Text, Modifier.weight(1f)) { open(AlarmClock.ACTION_SET_ALARM) }
+                BigButton("Change alarms", orange.fill, orange.border, Palette.Text, Modifier.weight(1f)) { open(AlarmClock.ACTION_SHOW_ALARMS) }
+            }
         }
 
         Panel("Timer", Icons.Outlined.Timer, teal.ink, Palette.TimerPanel, Palette.TimerPanelLine) {
@@ -162,11 +165,10 @@ private fun Panel(title: String, icon: ImageVector, ink: Color, fill: Color, lin
 }
 
 @Composable
-private fun BigButton(text: String, fill: Color, line: Color, ink: Color, onTap: () -> Unit) {
+private fun BigButton(text: String, fill: Color, line: Color, ink: Color, modifier: Modifier = Modifier.fillMaxWidth(), onTap: () -> Unit) {
     Text(
         text, color = ink, fontSize = 23.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
-        modifier = Modifier
-            .fillMaxWidth()
+        modifier = modifier
             .heightIn(min = 72.dp)
             .bigTap(RoundedCornerShape(18.dp), fill, pressed = line, border = line) { onTap() }
             .padding(vertical = 21.dp),
