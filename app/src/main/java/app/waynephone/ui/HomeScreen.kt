@@ -72,6 +72,7 @@ fun HomeScreen(
     onEvent: (Event) -> Unit,
     /** Opens the alarms and timer page. */
     onClockTap: () -> Unit,
+    onWeatherTap: (() -> Unit)?,
     /** Hidden: seven quick taps on the date open Setup. */
     onDateTap: () -> Unit,
 ) {
@@ -85,7 +86,7 @@ fun HomeScreen(
             .padding(horizontal = 20.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        Clock(now, zone, weather, onClockTap, onDateTap)
+        Clock(now, zone, weather, onClockTap, onWeatherTap, onDateTap)
         if (groups.isEmpty()) {
             AllCaughtUp()
             // Nothing new: the calendar gets the room instead.
@@ -99,7 +100,7 @@ fun HomeScreen(
 }
 
 @Composable
-private fun Clock(now: Long, zone: ZoneId, weather: Weather?, onClockTap: () -> Unit, onDateTap: () -> Unit) {
+private fun Clock(now: Long, zone: ZoneId, weather: Weather?, onClockTap: () -> Unit, onWeatherTap: (() -> Unit)?, onDateTap: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 2.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             // The time is a button: alarms and timer.
@@ -118,7 +119,11 @@ private fun Clock(now: Long, zone: ZoneId, weather: Weather?, onClockTap: () -> 
             }
             Spacer(Modifier.weight(1f))
             if (weather != null) {
-                Column(horizontalAlignment = Alignment.End) {
+                // A button when family picked a weather app in Setup; otherwise just text.
+                val tap = if (onWeatherTap != null) {
+                    Modifier.bigTap(RoundedCornerShape(16.dp), Palette.Bg) { onWeatherTap() }.padding(horizontal = 6.dp, vertical = 2.dp)
+                } else Modifier
+                Column(horizontalAlignment = Alignment.End, modifier = tap) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(weather.sky.vector(), contentDescription = null, tint = Palette.Blue, modifier = Modifier.size(34.dp))
                         Text("${weather.temp}°", color = Palette.Text, fontSize = 40.sp, fontWeight = FontWeight.Bold, lineHeight = 42.sp)

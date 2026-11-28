@@ -120,6 +120,7 @@ private fun Root(homePresses: Int) {
 
     // Weather: from the saved reading straight away, then at most every 15 minutes.
     var place by remember { mutableStateOf(Prefs.place(context)) }
+    var weatherApp by remember { mutableStateOf(Prefs.weatherApp(context)) }
     var weather by remember { mutableStateOf(if (place != null) WeatherRepo.cached(context) else null) }
     var weatherAt by remember { mutableStateOf(0L) }
     LaunchedEffect(resumes, now / (15 * MINUTE), place) {
@@ -180,6 +181,7 @@ private fun Root(homePresses: Int) {
                         onSeeAll = { screen = Screen.AllNew },
                         onEvent = { e -> AppLauncher.start(context, CalendarRepo.open(e)) },
                         onClockTap = { screen = Screen.Clock },
+                        onWeatherTap = weatherApp?.let { pkg -> { AppLauncher.launch(context, pkg); Unit } },
                         onDateTap = onDateTap,
                     )
                 }
@@ -221,6 +223,8 @@ private fun Root(homePresses: Int) {
                             weatherAt = 0L
                             place = p
                         },
+                        weatherApp = weatherApp,
+                        onWeatherApp = { weatherApp = it; Prefs.setWeatherApp(context, it) },
                         showCalendar = showCalendar,
                         onShowCalendar = { showCalendar = it; Prefs.setShowCalendar(context, it) },
                         onChangePin = { screen = Screen.Pin(change = true) },

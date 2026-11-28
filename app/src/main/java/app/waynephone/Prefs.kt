@@ -43,6 +43,12 @@ object Prefs {
         e.apply()
     }
 
+    /** The app that tapping the weather opens, or null to leave the weather as plain text. */
+    fun weatherApp(c: Context): String? = p(c).getString("weatherApp", null)
+    fun setWeatherApp(c: Context, pkg: String?) {
+        p(c).edit().apply { if (pkg == null) remove("weatherApp") else putString("weatherApp", pkg) }.apply()
+    }
+
     /** When the last quick timer started here should go off (ms), so the clock page can say so. */
     fun timerEnd(c: Context): Long = p(c).getLong("timerEnd", 0L)
     fun setTimerEnd(c: Context, at: Long) {

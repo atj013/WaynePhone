@@ -92,6 +92,8 @@ fun SetupScreen(
     onUnreadApps: (Set<String>) -> Unit,
     place: Place?,
     onPlace: (Place?) -> Unit,
+    weatherApp: String?,
+    onWeatherApp: (String?) -> Unit,
     showCalendar: Boolean,
     onShowCalendar: (Boolean) -> Unit,
     onChangePin: () -> Unit,
@@ -101,6 +103,17 @@ fun SetupScreen(
 ) {
     var editing by remember { mutableStateOf<Tile?>(null) }
     var editingIsNew by remember { mutableStateOf(false) }
+    var pickingWeatherApp by remember { mutableStateOf(false) }
+
+    if (pickingWeatherApp) {
+        AppPicker(
+            multi = false,
+            selected = listOfNotNull(weatherApp),
+            onDone = { onWeatherApp(it.firstOrNull()); pickingWeatherApp = false },
+            onCancel = { pickingWeatherApp = false },
+        )
+        return
+    }
 
     editing?.let { t ->
         TileEditor(
@@ -263,6 +276,20 @@ fun SetupScreen(
 
         item { Section("Weather (next to the clock)") }
         item { WeatherPicker(place, onPlace) }
+        item {
+            val context = LocalContext.current
+            Row(
+                Modifier.fillMaxWidth().background(Palette.Card, RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    if (weatherApp == null) "Tapping the weather does nothing" else "Tapping the weather opens " + AppLauncher.label(context, weatherApp),
+                    color = Palette.Text, fontSize = 17.sp, modifier = Modifier.weight(1f),
+                )
+                if (weatherApp != null) TextButton(onClick = { onWeatherApp(null) }) { Text("Clear", color = Palette.Muted) }
+                TextButton(onClick = { pickingWeatherApp = true }) { Text(if (weatherApp == null) "Choose app" else "Change", color = Palette.Accent) }
+            }
+        }
 
         item { Section("Quick Settings page") }
         item {

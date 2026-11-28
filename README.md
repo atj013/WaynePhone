@@ -52,7 +52,7 @@ which wipes Wayne's tile setup.
    - Optional: **Restart button → Turn on**, then Installed apps → Wayne Home restart button.
      This lets Restart open the power menu (it may also need "Allow restricted settings").
      Without it, Restart shows the side-button steps instead.
-4. Under **Weather**, type his town and tap **Find**, then pick it (Open-Meteo, no account needed).
+4. Under **Weather**, type his town and tap **Find**, then pick it (Open-Meteo, no account needed). Optionally, **Choose app** under it so tapping the weather opens his weather app.
 5. Check the tiles and the Messaging folder, and tick the apps under **Show new messages from**.
 6. In Samsung's battery settings, make sure Wayne Home isn't in "Sleeping apps" or "Deep sleeping apps".
 
