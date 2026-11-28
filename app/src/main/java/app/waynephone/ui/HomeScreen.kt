@@ -308,7 +308,7 @@ private fun ComingUp(now: Long, zone: ZoneId, events: List<Event>, onEvent: (Eve
             Icon(Icons.Outlined.CalendarMonth, contentDescription = null, tint = Palette.Muted, modifier = Modifier.size(26.dp))
             Text("Coming up", color = Palette.Muted, fontSize = 21.sp, fontWeight = FontWeight.Bold)
         }
-        events.forEachIndexed { i, e ->
+        events.forEach { e ->
             Column(
                 Modifier
                     .fillMaxWidth()
@@ -316,7 +316,7 @@ private fun ComingUp(now: Long, zone: ZoneId, events: List<Event>, onEvent: (Eve
                     .padding(vertical = 4.dp),
             ) {
                 Text(
-                    TimeText.event(e.begin, e.allDay, now, zone), color = if (i == 0) Palette.Blue else Palette.Muted,
+                    TimeText.event(e.begin, e.allDay, now, zone), color = Palette.Blue,
                     fontSize = 19.sp, fontWeight = FontWeight.Bold,
                 )
                 Text(e.title, color = Palette.Text, fontSize = 23.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
