@@ -32,7 +32,7 @@ import java.time.ZoneId
 
 /** A folder tile opened: its apps as big rows, each saying whether anything is new. */
 @Composable
-fun FolderScreen(tile: Tile, unread: List<Unread>, onApp: (String) -> Unit, onHome: () -> Unit) {
+fun FolderScreen(tile: Tile, unread: List<Unread>, onApp: (String) -> Unit) {
     val context = LocalContext.current
     val colors = Palette.tile(tile.color)
     Column(
@@ -75,7 +75,6 @@ fun FolderScreen(tile: Tile, unread: List<Unread>, onApp: (String) -> Unit, onHo
                 }
             }
         }
-        BackHomeButton(onHome)
     }
 }
 
@@ -88,7 +87,7 @@ private fun newLine(items: List<Unread>): String {
 
 /** Every new message and missed call, one row per person. Opened from "See all N new". */
 @Composable
-fun AllNewScreen(now: Long, unread: List<Unread>, onOpen: (Unread) -> Unit, onHome: () -> Unit) {
+fun AllNewScreen(now: Long, unread: List<Unread>, onOpen: (Unread) -> Unit) {
     val zone = ZoneId.systemDefault()
     val groups = remember(unread) { groupUnread(unread) }
     Column(
@@ -112,6 +111,5 @@ fun AllNewScreen(now: Long, unread: List<Unread>, onOpen: (Unread) -> Unit, onHo
         ) {
             groups.forEach { g -> UnreadRow(now, zone, g, onOpen) }
         }
-        BackHomeButton(onHome)
     }
 }

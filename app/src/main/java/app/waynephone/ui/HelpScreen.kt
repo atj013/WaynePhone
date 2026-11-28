@@ -56,7 +56,7 @@ import kotlinx.coroutines.delay
  * problems; tapping one fixes it, or opens Android's own switch where an app isn't allowed to.
  */
 @Composable
-fun HelpScreen(onHome: () -> Unit) {
+fun HelpScreen() {
     val context = LocalContext.current
     var tick by remember { mutableIntStateOf(0) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { tick++ }
@@ -156,7 +156,6 @@ fun HelpScreen(onHome: () -> Unit) {
                 }
             }
         }
-        BackHomeButton(onHome)
     }
 }
 

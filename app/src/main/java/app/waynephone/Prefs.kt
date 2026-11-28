@@ -43,6 +43,12 @@ object Prefs {
         e.apply()
     }
 
+    /** When the last quick timer started here should go off (ms), so the clock page can say so. */
+    fun timerEnd(c: Context): Long = p(c).getLong("timerEnd", 0L)
+    fun setTimerEnd(c: Context, at: Long) {
+        p(c).edit().putLong("timerEnd", at).apply()
+    }
+
     /** The Setup PIN, or null before one has been chosen. */
     fun pin(c: Context): String? = p(c).getString("pin", null)
     fun setPin(c: Context, pin: String) {

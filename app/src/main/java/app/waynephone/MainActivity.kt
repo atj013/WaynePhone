@@ -186,10 +186,10 @@ private fun Root(homePresses: Int) {
                 is Screen.Folder -> CompositionLocalProvider(LocalDensity provides wayneDensity) {
                     val tile = tiles.firstOrNull { it.id == s.tileId }
                     if (tile == null) LaunchedEffect(Unit) { screen = Screen.Home }
-                    else FolderScreen(tile, unread, onApp = { AppLauncher.launch(context, it) }, onHome = { screen = Screen.Home })
+                    else FolderScreen(tile, unread, onApp = { AppLauncher.launch(context, it) })
                 }
                 Screen.AllNew -> CompositionLocalProvider(LocalDensity provides wayneDensity) {
-                    AllNewScreen(now, unread, onOpen = open, onHome = { screen = Screen.Home })
+                    AllNewScreen(now, unread, onOpen = open)
                 }
                 is Screen.Pin -> CompositionLocalProvider(LocalDensity provides wayneDensity) {
                     PinScreen(
@@ -202,10 +202,10 @@ private fun Root(homePresses: Int) {
                     )
                 }
                 Screen.Clock -> CompositionLocalProvider(LocalDensity provides wayneDensity) {
-                    ClockScreen(now, onHome = { screen = Screen.Home })
+                    ClockScreen(now)
                 }
                 Screen.Help -> CompositionLocalProvider(LocalDensity provides wayneDensity) {
-                    HelpScreen(onHome = { screen = Screen.Home })
+                    HelpScreen()
                 }
                 Screen.Setup -> CompositionLocalProvider(LocalDensity provides setupDensity) {
                     SetupScreen(

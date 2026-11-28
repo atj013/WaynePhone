@@ -370,20 +370,3 @@ private fun TileButton(t: Tile, badge: Int, onTile: (Tile) -> Unit, modifier: Mo
         }
     }
 }
-
-/** Used by the folder screen too. */
-@Composable
-fun BackHomeButton(onHome: () -> Unit, modifier: Modifier = Modifier) {
-    Row(
-        modifier
-            .fillMaxWidth()
-            .heightIn(min = 88.dp)
-            .bigTap(Round22, Palette.Text, pressed = Palette.Soft) { onHome() },
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(Icons.Outlined.Home, contentDescription = null, tint = Palette.Bg, modifier = Modifier.size(34.dp))
-        Spacer(Modifier.width(12.dp))
-        Text("Back to home", color = Palette.Bg, fontSize = 30.sp, fontWeight = FontWeight.Bold)
-    }
-}

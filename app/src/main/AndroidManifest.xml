@@ -5,6 +5,8 @@
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <!-- Weather (Open-Meteo). -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Quick timers: start a timer in the clock app without opening it. -->
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
     <!-- Phone help: show Wi-Fi / internet state, and turn Do Not Disturb off (once family allows it). -->
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
