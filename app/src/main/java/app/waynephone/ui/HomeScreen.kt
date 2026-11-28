@@ -27,7 +27,7 @@ import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -284,23 +284,23 @@ private fun appWord(pkg: String): String {
     }
 }
 
-/** A phone setting isn't as expected (ringer off, Wi-Fi off...). Tapping opens Quick Settings. */
+/** A gentle reminder that a setting has changed (ringer off, Wi-Fi off...). Tapping opens Quick Settings. */
 @Composable
 private fun SettingsAlert(alerts: List<String>, onTap: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .bigTap(Round22, Palette.Card, border = Palette.AccentLine) { onTap() }
+            .bigTap(Round22, Palette.Card, border = Palette.CardBorder) { onTap() }
             .padding(horizontal = 18.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Icon(Icons.Outlined.WarningAmber, contentDescription = null, tint = Palette.Accent, modifier = Modifier.size(32.dp))
+        Icon(Icons.Outlined.Info, contentDescription = null, tint = Palette.Blue, modifier = Modifier.size(32.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             alerts.forEach { Text(it, color = Palette.Text, fontSize = 22.sp, fontWeight = FontWeight.Bold) }
-            Text("Tap to fix", color = Palette.Muted, fontSize = 18.sp)
+            Text("Tap to change", color = Palette.Muted, fontSize = 18.sp)
         }
-        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = Palette.Accent, modifier = Modifier.size(30.dp))
+        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = Palette.Muted, modifier = Modifier.size(30.dp))
     }
 }
 
