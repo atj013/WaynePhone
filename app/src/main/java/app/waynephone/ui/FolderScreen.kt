@@ -114,7 +114,7 @@ private fun AppCell(pkg: String, mine: List<Unread>, onApp: (String) -> Unit, mo
         verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
     ) {
         AppIcon(pkg, 56.dp)
-        Text(label, color = Palette.Text, fontSize = 23.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+        Text(label, color = Palette.Text, fontSize = 22.sp, lineHeight = 26.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
         if (mine.isNotEmpty()) Text("${mine.size} new", color = Palette.Accent, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
