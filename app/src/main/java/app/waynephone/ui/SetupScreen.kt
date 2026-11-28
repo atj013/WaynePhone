@@ -119,7 +119,8 @@ fun SetupScreen(
             tile = t,
             isNew = editingIsNew,
             onSave = { saved ->
-                onTiles(if (tiles.any { it.id == saved.id }) tiles.map { if (it.id == saved.id) saved else it } else tiles + saved)
+                // New tiles go first (top), so Phone and Messaging stay on the bottom row.
+                onTiles(if (tiles.any { it.id == saved.id }) tiles.map { if (it.id == saved.id) saved else it } else listOf(saved) + tiles)
                 editing = null
             },
             onDelete = { onTiles(tiles.filter { it.id != t.id }); editing = null },
@@ -215,7 +216,7 @@ fun SetupScreen(
             ) { AppLauncher.start(context, PhoneHelp.accessibilitySettings()) }
         }
 
-        item { Section("Home tiles (two per row, bottom row last)") }
+        item { Section("Home tiles (top to bottom, two per row)") }
         items(tiles, key = { it.id }) { t ->
             val i = tiles.indexOf(t)
             Row(
