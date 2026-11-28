@@ -122,13 +122,14 @@ private fun Clock(now: Long, zone: ZoneId, weather: Weather?, onClockTap: () -> 
                     modifier = Modifier.padding(start = 8.dp, bottom = 8.dp),
                 )
             }
-            Spacer(Modifier.width(8.dp).weight(1f))
+            // The spacer takes all the slack, so the weather keeps its full width.
+            Spacer(Modifier.weight(1f).width(8.dp))
             if (weather != null) {
                 // A button when family picked a weather app in Setup; otherwise just text.
                 val tap = if (onWeatherTap != null) {
                     Modifier.bigTap(RoundedCornerShape(16.dp), Palette.Bg) { onWeatherTap() }.padding(horizontal = 6.dp, vertical = 2.dp)
                 } else Modifier
-                Column(horizontalAlignment = Alignment.End, modifier = Modifier.weight(1f, fill = false).then(tap)) {
+                Column(horizontalAlignment = Alignment.End, modifier = tap) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(weather.sky.vector(), contentDescription = null, tint = Palette.Blue, modifier = Modifier.size(34.dp))
                         Text("${weather.temp}°", color = Palette.Text, fontSize = 36.sp, fontWeight = FontWeight.Bold, lineHeight = 40.sp, maxLines = 1, softWrap = false)
@@ -356,11 +357,15 @@ private fun TileGrid(tiles: List<Tile>, unread: List<Unread>, onTile: (Tile) -> 
     // Rows of a fixed, generous height sitting at the bottom of the screen (easiest to reach);
     // the space above stays free on a quiet day.
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.Bottom)) {
-        tiles.chunked(2).forEach { row ->
+        // With an odd number, the top row has the single tile (on the left), so the bottom
+        // rows stay full and Phone and Messaging keep their spots.
+        val rows = if (tiles.size % 2 == 1) listOf(tiles.take(1)) + tiles.drop(1).chunked(2) else tiles.chunked(2)
+        rows.forEach { row ->
             Row(Modifier.fillMaxWidth().height(128.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 row.forEach { t ->
                     TileButton(t, unread.count { it.pkg in t.packages }, onTile, Modifier.weight(1f))
                 }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
             }
         }
     }
