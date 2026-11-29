@@ -23,7 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AirplanemodeActive
-import androidx.compose.material.icons.outlined.FlashlightOn
+import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.SignalCellularAlt
@@ -70,7 +70,7 @@ fun HelpScreen() {
     // Re-read every couple of seconds so a fix shows up straight away.
     LaunchedEffect(Unit) { while (true) { delay(2_000); tick++ } }
     val s = remember(tick) { PhoneHelp.read(context) }
-    var torchOn by remember { mutableStateOf(false) }
+    var restartSteps by remember { mutableStateOf(false) }
 
     fun open(intent: android.content.Intent) {
         if (!AppLauncher.start(context, intent)) Toast.makeText(context, "Couldn't open that", Toast.LENGTH_SHORT).show()
@@ -127,16 +127,26 @@ fun HelpScreen() {
                 ) { PhoneHelp.flip(context, Switchable.AIRPLANE, ::open); tick++ },
             )
             TileRow(
-                tile(Icons.Outlined.FlashlightOn, "Flashlight",
-                    if (torchOn) "On" else "Off",
-                    ok = true, action = null,
-                ) {
-                    if (PhoneHelp.torch(context, !torchOn)) torchOn = !torchOn
+                // Opens Android's power menu through the Quick Settings helper; without it, the button steps.
+                tile(Icons.Outlined.RestartAlt, "Restart", "Fixes most issues", ok = true, action = null) {
+                    if (!PhoneHelp.showPowerMenu()) restartSteps = !restartSteps
                 },
                 tile(Icons.Outlined.Settings, "Settings", "All phone settings", ok = true, action = null) {
                     open(android.content.Intent(android.provider.Settings.ACTION_SETTINGS))
                 },
             )
+            if (restartSteps) {
+                // No restart helper turned on: say how to do it by hand (A54: side key + volume down).
+                Column(
+                    Modifier.fillMaxWidth().background(Palette.Card, RoundedCornerShape(20.dp)).padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text("To restart:", color = Palette.Text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Text("1. Press and hold the side button and the volume-down button together for 2 seconds.", color = Palette.Soft, fontSize = 21.sp, lineHeight = 27.sp)
+                    Text("2. Tap Restart, then tap Restart again.", color = Palette.Soft, fontSize = 21.sp, lineHeight = 27.sp)
+                    Text("The phone comes back to this home screen in about a minute.", color = Palette.Muted, fontSize = 19.sp, lineHeight = 25.sp)
+                }
+            }
         }
     }
 }

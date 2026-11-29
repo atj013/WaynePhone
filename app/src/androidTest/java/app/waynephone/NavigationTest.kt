@@ -51,8 +51,9 @@ class NavigationTest : WayneTest() {
         see("Vibrate")
         tap("Ringer")
         see("Ring")
-        tap("Flashlight")
-        tap("Flashlight")
+        // Restart without the helper turned on: the side-button steps show.
+        tap("Restart")
+        see("To restart:")
         // Settings opens the phone's own Settings app.
         tap("All phone settings")
         intended(hasAction(Settings.ACTION_SETTINGS))

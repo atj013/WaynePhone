@@ -13,7 +13,7 @@ messages and missed calls shown front and center so they don't get lost in the n
 - **Tap the time** for big Alarms and Timer buttons (they open Samsung Clock), with the next alarm shown.
 - **Quick Settings:** Wi-Fi, internet, ringer, Do Not Disturb and airplane mode in plain words.
   Yellow rows are problems; tapping fixes them, or opens Android's own switch where apps aren't
-  allowed to (Wi-Fi, data, airplane mode). Also a flashlight and Restart phone.
+  allowed to (Wi-Fi, data, airplane mode). Also Restart (opens the power menu when the Quick Settings helper is on, otherwise shows the button steps) and Settings.
   How Wayne opens it is still to decide; for now it's under Home Screen Configuration.
 - **Home Screen Configuration:** tap the date 7 times. Change what tiles open, add
   folders, pick which apps count as "new", turn the calendar on or off.
