@@ -28,6 +28,8 @@ import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -235,51 +237,61 @@ fun UnreadRow(now: Long, zone: ZoneId, g: UnreadGroup, onOpen: (Unread) -> Unit,
         Box(Modifier.padding(top = 2.dp).size(48.dp).background(avatarColor(u.pkg), CircleShape), contentAlignment = Alignment.Center) {
             if (u.missedCall) {
                 Icon(Icons.Outlined.Call, contentDescription = null, tint = Palette.Bg, modifier = Modifier.size(26.dp))
-            } else {
+            } else if (u.from.firstOrNull()?.isLetter() == true) {
                 Text(u.from.take(1).uppercase(), color = Palette.Bg, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            } else {
+                // Not a saved contact (just a number): a person icon instead of "(" or a digit.
+                Icon(Icons.Outlined.Person, contentDescription = null, tint = Palette.Bg, modifier = Modifier.size(28.dp))
             }
         }
+        val line = when {
+            u.missedCall && g.count > 1 -> "${g.count} missed calls"
+            u.missedCall -> "Missed call"
+            u.text.isNotBlank() -> u.text
+            else -> appWord(u.pkg)
+        }
+        val canCall = u.missedCall && (u.callBack != null || u.number != null)
+        // On home, a missed call puts an icon-only Call button at the right edge in place of the
+        // time, so the row is no taller than a message row.
+        val callAtRight = flat && canCall
+        val ago = TimeText.ago(now, u.time, zone)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    u.from, color = Palette.Text, fontSize = 24.sp, fontWeight = FontWeight.Bold,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
-                )
-                if (g.count > 1) {
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        g.count.toString(), color = Palette.OnAccent, fontSize = 17.sp, fontWeight = FontWeight.Bold,
-                        modifier = Modifier
-                            .padding(start = 8.dp)
-                            .background(Palette.Accent, RoundedCornerShape(12.dp))
-                            .padding(horizontal = 9.dp, vertical = 1.dp),
+                        u.from, color = Palette.Text, fontSize = 24.sp, fontWeight = FontWeight.Bold,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
                     )
+                    if (g.count > 1) {
+                        Text(
+                            g.count.toString(), color = Palette.OnAccent, fontSize = 17.sp, fontWeight = FontWeight.Bold,
+                            modifier = Modifier
+                                .padding(start = 8.dp)
+                                .background(Palette.Accent, RoundedCornerShape(12.dp))
+                                .padding(horizontal = 9.dp, vertical = 1.dp),
+                        )
+                    }
                 }
-                Spacer(Modifier.weight(1f))
-                Text(TimeText.ago(now, u.time, zone), color = Palette.Muted, fontSize = 17.sp, maxLines = 1, modifier = Modifier.padding(start = 8.dp))
+                if (!callAtRight) Text(ago, color = Palette.Muted, fontSize = 17.sp, maxLines = 1, modifier = Modifier.padding(start = 8.dp))
             }
-            val line = when {
-                u.missedCall && g.count > 1 -> "${g.count} missed calls"
-                u.missedCall -> "Missed call"
-                u.text.isNotBlank() -> u.text
-                else -> appWord(u.pkg)
-            }
-            val canCall = u.missedCall && (u.callBack != null || u.number != null)
-            if (flat) {
-                // On home: one line each, with a short "Call" button beside "Missed call", so three fit.
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(line, color = Palette.Soft, fontSize = 21.sp, lineHeight = 26.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = !canCall))
-                    if (canCall) CallBack(u, "Call")
+            when {
+                // No time here: beside the Call button it only fits cut off.
+                callAtRight ->
+                    Text(line, color = Palette.Soft, fontSize = 21.sp, lineHeight = 26.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                flat ->
+                    Text(line, color = Palette.Soft, fontSize = 21.sp, lineHeight = 26.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                else -> {
+                    Text(line, color = Palette.Soft, fontSize = 21.sp, lineHeight = 26.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (canCall) Box(Modifier.padding(top = 8.dp)) { CallBack(u, "Call back") }
                 }
-            } else {
-                Text(line, color = Palette.Soft, fontSize = 21.sp, lineHeight = 26.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (canCall) Box(Modifier.padding(top = 8.dp)) { CallBack(u, "Call back") }
             }
         }
+        if (callAtRight) Box(Modifier.align(Alignment.CenterVertically)) { CallBack(u, null) }
     }
 }
 
 @Composable
-private fun CallBack(u: Unread, label: String) {
+private fun CallBack(u: Unread, label: String?) {
     val context = LocalContext.current
     val green = Palette.tile(TileColor.GREEN)
     Row(
@@ -291,12 +303,14 @@ private fun CallBack(u: Unread, label: String) {
                 val sent = u.callBack?.let { AppLauncher.send(it) } ?: false
                 if (!sent) AppLauncher.start(context, Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(u.number.orEmpty()))))
             }
+            // Icon only (on home): a square green phone button, so the caller's number fits.
+            .then(if (label == null) Modifier.widthIn(min = 64.dp) else Modifier)
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
     ) {
-        Icon(Icons.Outlined.Call, contentDescription = null, tint = green.ink, modifier = Modifier.size(24.dp))
-        Text(label, color = Palette.Text, fontSize = 21.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+        Icon(Icons.Outlined.Call, contentDescription = "Call", tint = green.ink, modifier = Modifier.size(if (label == null) 30.dp else 24.dp))
+        if (label != null) Text(label, color = Palette.Text, fontSize = 21.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
     }
 }
 
