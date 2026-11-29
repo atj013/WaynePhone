@@ -27,9 +27,19 @@ adb logcat -c || true
 status=0
 ./gradlew :app:connectedDebugAndroidTest --stacktrace || status=$?
 adb logcat -d > "$OUT/logcat-screen-tests.txt" || true
+# Seconds per test, and any failures, straight into the log.
+python3 - <<'PY' || true
+import glob, re, html
+for f in glob.glob("app/build/outputs/androidTest-results/connected/**/TEST-*.xml", recursive=True):
+    x = open(f).read()
+    for m in re.finditer(r'<testcase name="([^"]+)" classname="([^"]+)" time="([^"]+)"(.*?)(?:/>|</testcase>)', x, re.S):
+        failed = "<failure" in m.group(4)
+        print(f"{float(m.group(3)):6.1f}s  {'FAIL' if failed else 'ok  '}  {m.group(2).split('.')[-1]}.{m.group(1)}")
+        if failed:
+            print("        " + html.unescape(re.search(r'<failure[^>]*>(.*?)</failure>', m.group(4), re.S).group(1))[:1500].replace("\n", "\n        "))
+PY
 if [ "$status" -ne 0 ]; then
-  echo "::error::Screen tests failed (see the test report artifact)."
-  exit "$status"
+  echo "::error::Screen tests failed (details above and in the test report artifact)."
 fi
 
 # ---- Monkey test ----
@@ -79,4 +89,5 @@ if [[ "$front" != *"$PKG/.MainActivity"* ]]; then
   failed=1
 fi
 adb shell screencap -p /sdcard/after-monkey.png && adb pull /sdcard/after-monkey.png "$OUT/after-monkey.png" || true
+[ "$status" -ne 0 ] && failed=1
 exit "$failed"

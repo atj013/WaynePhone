@@ -7,6 +7,9 @@ import android.media.AudioManager
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.performClick
@@ -118,6 +121,8 @@ abstract class WayneTest(
     protected fun tap(text: String, index: Int = 0) = tap(hasText(text) and hasClickAction(), index, text)
 
     protected fun tap(m: SemanticsMatcher, index: Int = 0, what: String = m.description) {
+        // Lazy lists (Home Screen Configuration) only build what's on screen: scroll it into being.
+        if (!exists(m)) runCatching { compose.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(m) }
         see(m, what = what)
         val node = compose.onAllNodes(m)[index]
         scrollIfNeeded(node)
