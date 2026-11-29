@@ -28,7 +28,8 @@ object Prefs {
         p(c).edit().putStringSet("unreadApps", apps).apply()
     }
 
-    fun showCalendar(c: Context): Boolean = p(c).getBoolean("showCalendar", true)
+    /** Always on now (the switch was removed from Setup). */
+    fun showCalendar(c: Context): Boolean = true
     fun setShowCalendar(c: Context, on: Boolean) {
         p(c).edit().putBoolean("showCalendar", on).apply()
     }
@@ -82,5 +83,11 @@ object Prefs {
 
     fun setWatch(c: Context, w: Set<app.waynephone.data.Watch>) {
         p(c).edit().putStringSet("watch", w.map { it.name }.toSet()).apply()
+    }
+
+    /** Whether the first-open permission requests have run. */
+    fun askedPermissions(c: Context): Boolean = p(c).getBoolean("askedPermissions", false)
+    fun setAskedPermissions(c: Context) {
+        p(c).edit().putBoolean("askedPermissions", true).apply()
     }
 }

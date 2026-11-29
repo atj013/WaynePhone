@@ -334,7 +334,7 @@ private fun NextEvent(now: Long, zone: ZoneId, e: Event, onEvent: (Event) -> Uni
     Row(
         Modifier
             .fillMaxWidth()
-            .bigTap(Round22, Palette.Card) { onEvent(e) }
+            .background(Palette.Card, Round22)
             .padding(horizontal = 18.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -364,7 +364,6 @@ private fun ComingUp(now: Long, zone: ZoneId, events: List<Event>, onEvent: (Eve
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .bigTap(RoundedCornerShape(12.dp), Palette.Card) { onEvent(e) }
                     .padding(vertical = 4.dp),
             ) {
                 Text(

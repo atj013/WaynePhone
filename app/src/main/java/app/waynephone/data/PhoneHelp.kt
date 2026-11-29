@@ -227,7 +227,6 @@ enum class Watch(val label: String) {
     WIFI("Wi-Fi on"),
     DATA("Mobile data on"),
     AIRPLANE("Airplane mode off"),
-    DND("Do Not Disturb off"),
 }
 
 /** One plain line per watched setting that isn't as expected, most serious first. */
@@ -240,7 +239,6 @@ fun PhoneStatus.alerts(watch: Set<Watch>): List<String> = buildList {
             else -> "Ringer volume is all the way down"
         },
     )
-    if (Watch.DND in watch && dndOn) add("Do Not Disturb is on")
     // In airplane mode these are off too; one line for that is enough.
     if (!airplaneOn) {
         if (Watch.WIFI in watch && !wifiOn) add("Wi-Fi is off")

@@ -142,6 +142,32 @@ private fun Root(homePresses: Int) {
 
     LaunchedEffect(homePresses) { screen = Screen.Home }
 
+    // First open: ask for everything in one go. Calendar and location as dialogs, then notification
+    // access (a settings page) if it's still off. The rest is in Home Screen Configuration.
+    val askNotifAccess = {
+        if (!UnreadStore.hasAccess(context)) {
+            if (!AppLauncher.start(context, UnreadStore.accessSettings(context))) {
+                AppLauncher.start(context, android.content.Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+            }
+        }
+    }
+    val askRuntime = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions(),
+    ) { granted ->
+        if (granted[android.Manifest.permission.READ_CALENDAR] == true) calendarGrants++
+        if (granted[android.Manifest.permission.ACCESS_COARSE_LOCATION] == true && !weatherHere) {
+            Prefs.setWeatherHere(context, true)
+            weatherHere = true
+        }
+        askNotifAccess()
+    }
+    LaunchedEffect(Unit) {
+        if (!Prefs.askedPermissions(context)) {
+            Prefs.setAskedPermissions(context)
+            askRuntime.launch(arrayOf(android.Manifest.permission.READ_CALENDAR, android.Manifest.permission.ACCESS_COARSE_LOCATION))
+        }
+    }
+
     // Settings family expects (ringer on, Wi-Fi on...): re-checked every few seconds on home.
     var watch by remember { mutableStateOf(Prefs.watch(context)) }
     var alerts by remember { mutableStateOf(emptyList<String>()) }

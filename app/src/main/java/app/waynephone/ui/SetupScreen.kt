@@ -154,6 +154,7 @@ fun SetupScreen(
     val hasCalendar = remember(checks) { CalendarRepo.hasPermission(context) }
     val hasDnd = remember(checks) { PhoneHelp.canControlDnd(context) }
     val hasRestart = remember(checks) { PhoneHelp.canRestart(context) }
+    var setupOpen by remember { mutableStateOf(false) }
 
     LazyColumn(
         Modifier.fillMaxSize().background(Palette.Bg).systemBarsPadding(),
@@ -172,7 +173,27 @@ fun SetupScreen(
             }
         }
 
-        item { Section("Phone setup") }
+        item {
+            // One line when everything's on; tap to see each permission.
+            val missing = listOf(isHome, hasNotif, hasCalendar, hasDnd, hasRestart).count { !it }
+            Row(
+                Modifier
+                    .padding(top = 14.dp)
+                    .fillMaxWidth()
+                    .background(Palette.Card, RoundedCornerShape(14.dp))
+                    .clickable { setupOpen = !setupOpen }
+                    .padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.size(12.dp).background(if (missing == 0) Palette.tile(TileColor.GREEN).ink else Palette.Danger, CircleShape))
+                Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                    Text("Permissions", color = Palette.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text(if (missing == 0) "All set" else "$missing need attention", color = Palette.Muted, fontSize = 14.sp)
+                }
+                Text(if (setupOpen) "Hide" else "Show", color = Palette.Accent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        if (setupOpen) {
         item {
             StatusRow(
                 "Home app", if (isHome) "This is the Home app" else "Not the Home app yet", isHome, "Make Home",
@@ -218,10 +239,11 @@ fun SetupScreen(
         item {
             StatusRow(
                 "Quick Settings helper",
-                if (hasRestart) "On: Restart, Wi-Fi, mobile data and airplane mode are one tap"
-                else "Optional. Accessibility, Installed apps, WayneUI restart button. Makes Restart and the Wi-Fi / data / airplane tiles one tap. If it's blocked, use Open App info above, ⋮, Allow restricted settings first.",
+                if (hasRestart) "On: Wi-Fi, mobile data and airplane mode are one tap"
+                else "Optional. Accessibility, Installed apps, WayneUI restart button. Makes the Wi-Fi / data / airplane tiles one tap. If it's blocked, use Open App info above, ⋮, Allow restricted settings first.",
                 hasRestart, "Turn on",
             ) { AppLauncher.start(context, PhoneHelp.accessibilitySettings()) }
+        }
         }
 
         item { Section("Home tiles (top to bottom, two per row)") }
@@ -351,21 +373,6 @@ fun SetupScreen(
             }
         }
 
-        item { Section("Quick Settings page") }
-        item {
-            OutlinedButton(onClick = onPreviewHelp, modifier = Modifier.fillMaxWidth()) { Text("Open Quick Settings to try it", color = Palette.Text) }
-        }
-
-        item { Section("Home screen") }
-        item {
-            Row(
-                Modifier.fillMaxWidth().background(Palette.Card, RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("Show calendar", color = Palette.Text, fontSize = 17.sp, modifier = Modifier.weight(1f))
-                Switch(checked = showCalendar, onCheckedChange = onShowCalendar)
-            }
-        }
         item {
             Text("Version ${BuildConfig.VERSION_NAME}", color = Palette.Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
         }
