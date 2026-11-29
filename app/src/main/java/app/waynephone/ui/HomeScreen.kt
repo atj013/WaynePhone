@@ -94,7 +94,7 @@ fun HomeScreen(
             .background(Palette.Bg)
             .systemBarsPadding()
             .padding(horizontal = 20.dp, vertical = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Clock(now, zone, weather, onClockTap, onWeatherTap, onDateTap)
         if (alerts.isNotEmpty()) SettingsAlert(alerts, onAlertTap)
@@ -104,8 +104,8 @@ fun HomeScreen(
             if (!events.isNullOrEmpty()) ComingUp(now, zone, events.take(if (alerts.isEmpty()) 3 else 2), onEvent)
         } else {
             NewCard(now, zone, groups, unread.size, onUnread, onSeeAll)
-            // Three people waiting fill the card; the calendar steps aside so the tiles keep their room.
-            if (!events.isNullOrEmpty() && groups.size < MAX_UNREAD) NextEvent(now, zone, events.first(), onEvent)
+            // The next event always keeps its spot; the tiles get shorter instead.
+            if (!events.isNullOrEmpty()) NextEvent(now, zone, events.first(), onEvent)
         }
         TileGrid(tiles, unread, onTile, Modifier.weight(1f))
     }
@@ -397,8 +397,8 @@ private fun TileGrid(tiles: List<Tile>, unread: List<Unread>, onTile: (Tile) -> 
     // rows stay full and Phone and Messaging keep their spots.
     val rows = if (tiles.size % 2 == 1) listOf(tiles.take(1)) + tiles.drop(1).chunked(2) else tiles.chunked(2)
     androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth()) {
-    // Every row the same height: 128 dp when there's room, otherwise shared evenly (never under 88).
-    val rowHeight = ((maxHeight - 12.dp * (rows.size - 1).coerceAtLeast(0)) / rows.size.coerceAtLeast(1)).coerceIn(88.dp, 128.dp)
+    // Every row the same height: 128 dp when there's room, otherwise shared evenly (never under 72).
+    val rowHeight = ((maxHeight - 12.dp * (rows.size - 1).coerceAtLeast(0)) / rows.size.coerceAtLeast(1)).coerceIn(72.dp, 128.dp)
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.Bottom)) {
         rows.forEach { row ->
             Row(Modifier.fillMaxWidth().height(rowHeight), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -418,14 +418,24 @@ private fun TileButton(t: Tile, badge: Int, onTile: (Tile) -> Unit, modifier: Mo
     Box(
         modifier
             .fillMaxHeight()
-            .heightIn(min = 88.dp)
+            .heightIn(min = 72.dp)
             .bigTap(Round22, colors.fill, pressed = colors.border, border = colors.border) { onTile(t) },
     ) {
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().padding(10.dp)) {
             // Shorter rows (a busy home) shrink the picture, never the name, so the label always fits.
             val roomy = maxHeight >= 108.dp
             val iconSize = (maxHeight - 6.dp - 31.dp).coerceIn(26.dp, 46.dp)
-            Column(
+            if (maxHeight < 64.dp) {
+                // Very busy home: small picture beside the name, one line.
+                Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                    Icon(t.icon.vector(), contentDescription = null, tint = colors.ink, modifier = Modifier.size(30.dp))
+                    Spacer(Modifier.size(8.dp))
+                    Text(
+                        t.label, color = Palette.Text, fontSize = 24.sp, fontWeight = FontWeight.Bold,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            } else Column(
                 Modifier.fillMaxSize(),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
