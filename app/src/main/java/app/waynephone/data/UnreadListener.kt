@@ -80,6 +80,8 @@ class UnreadListener : NotificationListenerService() {
         if (n.flags and Notification.FLAG_FOREGROUND_SERVICE != 0) return null
 
         val extras = n.extras ?: return null
+        // Replied from the notification: the chat's newest line is ours, so nothing is waiting.
+        if (lastIsMine(extras)) return null
         val title = extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)?.toString()
             ?: extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()
             ?: return null
@@ -111,6 +113,27 @@ class UnreadListener : NotificationListenerService() {
         @Suppress("DEPRECATION")
         val msgs = extras.getParcelableArray(Notification.EXTRA_MESSAGES) ?: return null
         return (msgs.lastOrNull() as? Bundle)?.getCharSequence("text")?.toString()
+    }
+
+    /**
+     * Whether the newest message in a chat-style notification was sent by the phone's owner
+     * (Android shows it as "You"). Own messages have no sender, or the same person as the
+     * notification's "self".
+     */
+    @Suppress("DEPRECATION")
+    private fun lastIsMine(extras: Bundle): Boolean {
+        val last = extras.getParcelableArray(Notification.EXTRA_MESSAGES)?.lastOrNull() as? Bundle ?: return false
+        val person = last.getParcelable<android.app.Person>("sender_person")
+        val sender = last.getCharSequence("sender")?.toString()
+        if (person == null && sender.isNullOrBlank()) return true
+        val self = extras.getParcelable<android.app.Person>(Notification.EXTRA_MESSAGING_PERSON)
+        val selfName = self?.name?.toString() ?: extras.getCharSequence(Notification.EXTRA_SELF_DISPLAY_NAME)?.toString()
+        if (person != null && self != null) {
+            if (person.key != null && person.key == self.key) return true
+            if (person.uri != null && person.uri == self.uri) return true
+        }
+        val name = person?.name?.toString() ?: sender
+        return selfName != null && name == selfName
     }
 
     /** "Linda (3 messages)" → "Linda". */
