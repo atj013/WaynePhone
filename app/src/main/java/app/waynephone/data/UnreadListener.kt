@@ -27,13 +27,68 @@ data class Unread(
     val open: PendingIntent?,
 )
 
-/** What the listener currently sees. The home screen filters it by the apps chosen in Setup. */
+/**
+ * What the listener currently sees, plus items swiped out of the shade without being opened
+ * ("kept"), so an accidental swipe doesn't lose a message. Kept items go once the chat is
+ * opened from home or its app is opened from a tile. The home screen filters by the apps
+ * chosen in Setup.
+ */
 object UnreadStore {
     private val _items = MutableStateFlow<List<Unread>>(emptyList())
     val items: StateFlow<List<Unread>> = _items
 
-    internal fun set(list: List<Unread>) {
-        _items.value = list
+    private var live: List<Unread> = emptyList()
+    private var kept: List<Unread> = emptyList()
+    private var loaded = false
+    private var prefs: android.content.SharedPreferences? = null
+
+    private fun load(c: Context) {
+        if (loaded) return
+        loaded = true
+        prefs = c.applicationContext.getSharedPreferences("wayne_kept", Context.MODE_PRIVATE)
+        kept = KeptCodec.decode(prefs?.getString("kept", null))
+    }
+
+    private fun publish() {
+        val liveKeys = live.map { it.key }.toSet()
+        _items.value = (live + kept.filter { it.key !in liveKeys }).sortedByDescending { it.time }
+        prefs?.edit()?.putString("kept", KeptCodec.encode(kept))?.apply()
+    }
+
+    internal fun set(c: Context, list: List<Unread>) {
+        load(c)
+        live = list
+        publish()
+    }
+
+    /** Swiped away (not opened): keep showing it on home. */
+    internal fun keep(c: Context, u: Unread) {
+        load(c)
+        kept = kept.filter { it.key != u.key } + u
+        publish()
+    }
+
+    /** Opened from the shade, or cleared by its app (read there): nothing to keep. */
+    internal fun drop(c: Context, key: String) {
+        load(c)
+        if (kept.none { it.key == key }) return
+        kept = kept.filter { it.key != key }
+        publish()
+    }
+
+    /** Wayne opened this chat from home: forget kept items for it. */
+    fun opened(c: Context, u: Unread) {
+        load(c)
+        kept = kept.filter { !(it.pkg == u.pkg && it.from.equals(u.from, true) && it.missedCall == u.missedCall) }
+        publish()
+    }
+
+    /** Wayne opened this app from a tile or folder: he's seen what was waiting there. */
+    fun openedApp(c: Context, pkg: String) {
+        load(c)
+        if (kept.none { it.pkg == pkg }) return
+        kept = kept.filter { it.pkg != pkg }
+        publish()
     }
 
     fun hasAccess(c: Context): Boolean =
@@ -58,7 +113,7 @@ class UnreadListener : NotificationListenerService() {
     override fun onListenerConnected() = refresh()
 
     override fun onListenerDisconnected() {
-        UnreadStore.set(emptyList())
+        UnreadStore.set(this, emptyList())
         ClockTimerStore.clear()
         requestRebind(ComponentName(this, UnreadListener::class.java))
     }
@@ -66,9 +121,21 @@ class UnreadListener : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification?) = refresh()
     override fun onNotificationRemoved(sbn: StatusBarNotification?) = refresh()
 
+    override fun onNotificationRemoved(sbn: StatusBarNotification?, rankingMap: RankingMap?, reason: Int) {
+        if (sbn != null) {
+            when (reason) {
+                // Swiped away or "Clear": easy to do by accident, so keep it on home.
+                REASON_CANCEL, REASON_CANCEL_ALL, REASON_GROUP_SUMMARY_CANCELED ->
+                    parse(sbn)?.let { UnreadStore.keep(this, it) }
+                else -> UnreadStore.drop(this, sbn.key)
+            }
+        }
+        refresh()
+    }
+
     private fun refresh() {
         val all = runCatching { activeNotifications }.getOrNull().orEmpty()
-        UnreadStore.set(all.mapNotNull { parse(it) }.sortedByDescending { it.time })
+        UnreadStore.set(this, all.mapNotNull { parse(it) })
         ClockTimerStore.update(all.toList())
     }
 
@@ -153,3 +220,23 @@ fun groupUnread(items: List<Unread>): List<UnreadGroup> =
         .values
         .map { list -> UnreadGroup(list.maxBy { it.time }, list.size) }
         .sortedByDescending { it.latest.time }
+
+/** Kept items on disk (the open action can't be saved; the app opens instead). */
+internal object KeptCodec {
+    fun encode(list: List<Unread>): String = org.json.JSONArray().apply {
+        list.forEach { u ->
+            put(
+                org.json.JSONObject().put("key", u.key).put("pkg", u.pkg).put("from", u.from)
+                    .put("text", u.text).put("time", u.time).put("missed", u.missedCall),
+            )
+        }
+    }.toString()
+
+    fun decode(json: String?): List<Unread> = runCatching {
+        val a = org.json.JSONArray(json ?: return emptyList())
+        (0 until a.length()).map { i ->
+            val o = a.getJSONObject(i)
+            Unread(o.getString("key"), o.getString("pkg"), o.getString("from"), o.optString("text"), o.getLong("time"), o.optBoolean("missed"), null)
+        }
+    }.getOrDefault(emptyList())
+}

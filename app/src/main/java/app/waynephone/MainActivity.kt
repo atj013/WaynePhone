@@ -163,6 +163,7 @@ private fun Root(homePresses: Int) {
     }
 
     val open: (Unread) -> Unit = { u ->
+        UnreadStore.opened(context, u)
         val sent = u.open?.let { AppLauncher.send(it) } ?: false
         if (!sent) AppLauncher.launch(context, u.pkg)
     }
@@ -192,7 +193,10 @@ private fun Root(homePresses: Int) {
                             when {
                                 t.kind == TileKind.FOLDER -> screen = Screen.Folder(t.id)
                                 t.kind == TileKind.SETTINGS -> screen = Screen.Help
-                                t.packages.isNotEmpty() -> AppLauncher.launch(context, t.packages.first())
+                                t.packages.isNotEmpty() -> {
+                                    UnreadStore.openedApp(context, t.packages.first())
+                                    AppLauncher.launch(context, t.packages.first())
+                                }
                             }
                         },
                         onUnread = open,
@@ -208,7 +212,7 @@ private fun Root(homePresses: Int) {
                 is Screen.Folder -> CompositionLocalProvider(LocalDensity provides wayneDensity) {
                     val tile = tiles.firstOrNull { it.id == s.tileId }
                     if (tile == null) LaunchedEffect(Unit) { screen = Screen.Home }
-                    else FolderScreen(tile, unread, onApp = { AppLauncher.launch(context, it) })
+                    else FolderScreen(tile, unread, onApp = { UnreadStore.openedApp(context, it); AppLauncher.launch(context, it) })
                 }
                 Screen.AllNew -> CompositionLocalProvider(LocalDensity provides wayneDensity) {
                     AllNewScreen(now, unread, onOpen = open)
