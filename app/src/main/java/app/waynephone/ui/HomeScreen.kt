@@ -61,7 +61,7 @@ private val Round22 = RoundedCornerShape(22.dp)
 private val Round16 = RoundedCornerShape(16.dp)
 
 /** People listed on home before the "See all" button. */
-private const val MAX_UNREAD = 2
+private const val MAX_UNREAD = 3
 
 @Composable
 fun HomeScreen(
@@ -104,7 +104,8 @@ fun HomeScreen(
             if (!events.isNullOrEmpty()) ComingUp(now, zone, events.take(if (alerts.isEmpty()) 3 else 2), onEvent)
         } else {
             NewCard(now, zone, groups, unread.size, onUnread, onSeeAll)
-            if (!events.isNullOrEmpty()) NextEvent(now, zone, events.first(), onEvent)
+            // Three people waiting fill the card; the calendar steps aside so the tiles keep their room.
+            if (!events.isNullOrEmpty() && groups.size < MAX_UNREAD) NextEvent(now, zone, events.first(), onEvent)
         }
         TileGrid(tiles, unread, onTile, Modifier.weight(1f))
     }
@@ -262,29 +263,40 @@ fun UnreadRow(now: Long, zone: ZoneId, g: UnreadGroup, onOpen: (Unread) -> Unit,
                 u.text.isNotBlank() -> u.text
                 else -> appWord(u.pkg)
             }
-            Text(line, color = Palette.Soft, fontSize = 21.sp, lineHeight = 26.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (u.missedCall && (u.callBack != null || u.number != null)) {
-                val context = LocalContext.current
-                val green = Palette.tile(TileColor.GREEN)
-                Row(
-                    Modifier
-                        .padding(top = 8.dp)
-                        .heightIn(min = 56.dp)
-                        .bigTap(RoundedCornerShape(16.dp), green.fill, border = green.border) {
-                            UnreadStore.opened(context, u)
-                            app.waynephone.Prefs.setMissedSeen(context, System.currentTimeMillis())
-                            val sent = u.callBack?.let { AppLauncher.send(it) } ?: false
-                            if (!sent) AppLauncher.start(context, Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(u.number.orEmpty()))))
-                        }
-                        .padding(horizontal = 20.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Icon(Icons.Outlined.Call, contentDescription = null, tint = green.ink, modifier = Modifier.size(26.dp))
-                    Text("Call back", color = Palette.Text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            val canCall = u.missedCall && (u.callBack != null || u.number != null)
+            if (flat) {
+                // On home: one line each, with Call back beside "Missed call", so three fit.
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(line, color = Palette.Soft, fontSize = 21.sp, lineHeight = 26.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    if (canCall) CallBack(u)
                 }
+            } else {
+                Text(line, color = Palette.Soft, fontSize = 21.sp, lineHeight = 26.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (canCall) Box(Modifier.padding(top = 8.dp)) { CallBack(u) }
             }
         }
+    }
+}
+
+@Composable
+private fun CallBack(u: Unread) {
+    val context = LocalContext.current
+    val green = Palette.tile(TileColor.GREEN)
+    Row(
+        Modifier
+            .heightIn(min = 52.dp)
+            .bigTap(RoundedCornerShape(16.dp), green.fill, border = green.border) {
+                UnreadStore.opened(context, u)
+                app.waynephone.Prefs.setMissedSeen(context, System.currentTimeMillis())
+                val sent = u.callBack?.let { AppLauncher.send(it) } ?: false
+                if (!sent) AppLauncher.start(context, Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(u.number.orEmpty()))))
+            }
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(Icons.Outlined.Call, contentDescription = null, tint = green.ink, modifier = Modifier.size(24.dp))
+        Text("Call back", color = Palette.Text, fontSize = 21.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
     }
 }
 
@@ -409,17 +421,23 @@ private fun TileButton(t: Tile, badge: Int, onTile: (Tile) -> Unit, modifier: Mo
             .heightIn(min = 88.dp)
             .bigTap(Round22, colors.fill, pressed = colors.border, border = colors.border) { onTile(t) },
     ) {
-        Column(
-            Modifier.fillMaxSize().padding(10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            Icon(t.icon.vector(), contentDescription = null, tint = colors.ink, modifier = Modifier.size(46.dp))
-            Spacer(Modifier.size(6.dp))
-            Text(
-                t.label, color = Palette.Text, fontSize = 26.sp, fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center, maxLines = 2, lineHeight = 31.sp,
-            )
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().padding(10.dp)) {
+            // Shorter rows (a busy home) shrink the picture, never the name, so the label always fits.
+            val roomy = maxHeight >= 108.dp
+            val iconSize = (maxHeight - 6.dp - 31.dp).coerceIn(26.dp, 46.dp)
+            Column(
+                Modifier.fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Icon(t.icon.vector(), contentDescription = null, tint = colors.ink, modifier = Modifier.size(iconSize))
+                Spacer(Modifier.size(if (roomy) 6.dp else 2.dp))
+                Text(
+                    t.label, color = Palette.Text, fontSize = 26.sp, fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center, maxLines = if (roomy) 2 else 1, lineHeight = 31.sp,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         if (badge > 0) {
             Box(

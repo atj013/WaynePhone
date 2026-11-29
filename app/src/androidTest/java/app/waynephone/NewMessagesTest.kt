@@ -50,20 +50,22 @@ class NewMessagesTest : WayneTest() {
     }
 
     @Test
-    fun moreThanTwoPeopleGetSeeAll() {
+    fun moreThanThreePeopleGetSeeAll() {
         arrive(
             message("Linda", "Dinner at 6?", minutesAgo = 1),
             message("Bob", "Happy birthday!", minutesAgo = 2),
-            message("Carol", "Photos from Sunday", minutesAgo = 3),
-            message("Carol", "And one more", minutesAgo = 4),
+            message("Dave", "Running late", minutesAgo = 3),
+            message("Carol", "Photos from Sunday", minutesAgo = 4),
+            message("Carol", "And one more", minutesAgo = 5),
         )
-        see("4 NEW")
+        see("5 NEW")
         see("Linda")
         see("Bob")
-        // Only the two newest people fit on home.
+        see("Dave")
+        // Only the three newest people fit on home.
         assertTrue(!exists("Carol"))
         tap("See all recent messages")
-        see("4 new")
+        see("5 new")
         see("Tap one to open it.")
         see("Linda")
         see("Bob")

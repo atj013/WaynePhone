@@ -3,7 +3,7 @@
 A simple Android home screen for Wayne (Samsung Galaxy A54). Big text, taps only, and new
 messages and missed calls shown front and center so they don't get lost in the notification drawer.
 
-- **Home:** large clock and date, with the temperature and a one-word forecast beside the clock; a yellow "new" card with the two newest people who messaged or
+- **Home:** large clock and date, with the temperature and a one-word forecast beside the clock; a yellow "new" card with the three newest people who messaged or
   called (and "See all" when there are more); the next calendar event; and big tiles.
 - **Tiles** open one app or a folder of apps. It starts with Phone and Messaging (WhatsApp, Text
   messages); more folders get added in Home Screen Configuration once we know what else Wayne uses.
