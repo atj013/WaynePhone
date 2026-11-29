@@ -78,7 +78,11 @@ abstract class WayneTest(
     }
 
     @After
-    fun restoreRinger() = normalRinger()
+    fun tearDown() {
+        normalRinger()
+        // End on Home: closing a Home app that's in front otherwise waits ~45 s for it to finish.
+        device.pressHome()
+    }
 
     // ---- Helpers ----
 
