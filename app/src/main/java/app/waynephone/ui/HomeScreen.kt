@@ -105,7 +105,8 @@ fun HomeScreen(
             // Nothing new: the calendar gets the room instead.
             if (!events.isNullOrEmpty()) ComingUp(now, zone, events.take(if (alerts.isEmpty()) 3 else 2), onEvent)
         } else {
-            NewCard(now, zone, groups, unread.size, onUnread, onSeeAll)
+            // With an alert showing, two people plus "See all" keeps the tiles full size.
+            NewCard(now, zone, groups, unread.size, if (alerts.isEmpty()) MAX_UNREAD else MAX_UNREAD - 1, onUnread, onSeeAll)
             // The next event always keeps its spot; the tiles get shorter instead.
             if (!events.isNullOrEmpty()) NextEvent(now, zone, events.first(), onEvent)
         }
@@ -178,6 +179,7 @@ private fun NewCard(
     zone: ZoneId,
     groups: List<UnreadGroup>,
     total: Int,
+    maxRows: Int,
     onOpen: (Unread) -> Unit,
     onSeeAll: () -> Unit,
 ) {
@@ -197,11 +199,11 @@ private fun NewCard(
             Box(Modifier.size(12.dp).background(Palette.Accent, CircleShape))
             Text("$total NEW", color = Palette.Soft, fontSize = 20.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
         }
-        groups.take(MAX_UNREAD).forEachIndexed { i, g ->
+        groups.take(maxRows).forEachIndexed { i, g ->
             if (i > 0) Box(Modifier.fillMaxWidth().height(2.dp).background(Palette.CardBorder))
             UnreadRow(now, zone, g, onOpen, flat = true)
         }
-        if (groups.size > MAX_UNREAD) {
+        if (groups.size > maxRows) {
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -342,16 +344,18 @@ private fun SettingsAlert(alerts: List<String>, onTap: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
+            .heightIn(min = 60.dp)
             .bigTap(Round22, Palette.Card, border = Palette.CardBorder) { onTap() }
-            .padding(horizontal = 18.dp, vertical = 14.dp),
+            .padding(horizontal = 18.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Icon(Icons.Outlined.Info, contentDescription = null, tint = Palette.Blue, modifier = Modifier.size(32.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            alerts.forEach { Text(it, color = Palette.Text, fontSize = 22.sp, fontWeight = FontWeight.Bold) }
-            Text("Tap to change", color = Palette.Muted, fontSize = 18.sp)
-        }
+        // One slim line (several alerts joined), so it never squashes the tiles below.
+        Icon(Icons.Outlined.Info, contentDescription = null, tint = Palette.Blue, modifier = Modifier.size(28.dp))
+        Text(
+            alerts.joinToString(", "), color = Palette.Text, fontSize = 22.sp, fontWeight = FontWeight.Bold,
+            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+        )
         Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = Palette.Muted, modifier = Modifier.size(30.dp))
     }
 }
@@ -439,10 +443,13 @@ private fun TileButton(t: Tile, badge: Int, onTile: (Tile) -> Unit, modifier: Mo
             // Shorter rows (a busy home) shrink the picture, never the name, so the label always fits.
             val roomy = maxHeight >= 108.dp
             val iconSize = (maxHeight - 6.dp - 31.dp).coerceIn(26.dp, 46.dp)
-            if (maxHeight < 64.dp) {
+            val short = maxHeight < 64.dp
+            if (short) {
                 // Very busy home: small picture beside the name, one line.
+                // The count takes the picture's place, so it never covers the name.
                 Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                    Icon(t.icon.vector(), contentDescription = null, tint = colors.ink, modifier = Modifier.size(30.dp))
+                    if (badge > 0) CountBadge(badge, 34.dp)
+                    else Icon(t.icon.vector(), contentDescription = null, tint = colors.ink, modifier = Modifier.size(30.dp))
                     Spacer(Modifier.size(8.dp))
                     Text(
                         t.label, color = Palette.Text, fontSize = 24.sp, fontWeight = FontWeight.Bold,
@@ -462,19 +469,14 @@ private fun TileButton(t: Tile, badge: Int, onTile: (Tile) -> Unit, modifier: Mo
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+            if (badge > 0 && !short) Box(Modifier.align(Alignment.TopEnd)) { CountBadge(badge, 38.dp) }
         }
-        if (badge > 0) {
-            Box(
-                Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(10.dp)
-                    .sizeIn(minWidth = 38.dp)
-                    .size(38.dp)
-                    .background(Palette.Accent, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(badge.toString(), color = Palette.OnAccent, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-            }
-        }
+    }
+}
+
+@Composable
+private fun CountBadge(count: Int, size: androidx.compose.ui.unit.Dp) {
+    Box(Modifier.size(size).background(Palette.Accent, CircleShape), contentAlignment = Alignment.Center) {
+        Text(count.toString(), color = Palette.OnAccent, fontSize = 21.sp, fontWeight = FontWeight.Bold)
     }
 }

@@ -37,7 +37,8 @@ object TimeText {
         val day = Instant.ofEpochMilli(t).atZone(zone).toLocalDate()
         return when {
             mins < 1 -> "just now"
-            mins < 60 -> "$mins min ago"
+            // No "ago": the shorter text leaves room for a caller's full phone number.
+            mins < 60 -> "$mins min"
             day == today -> time(t, zone)
             day == today.minusDays(1) -> "yesterday " + time(t, zone)
             ChronoUnit.DAYS.between(day, today) < 7 -> shortDay.format(day) + " " + time(t, zone)

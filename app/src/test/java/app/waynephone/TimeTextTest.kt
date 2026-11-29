@@ -17,7 +17,7 @@ class TimeTextTest {
 
     @Test fun ago() {
         assertEquals("just now", TimeText.ago(now, now - 20_000, zone))
-        assertEquals("5 min ago", TimeText.ago(now, now - 5 * 60_000, zone))
+        assertEquals("5 min", TimeText.ago(now, now - 5 * 60_000, zone))
         assertEquals("9:12 PM", TimeText.ago(now, at(2026, 11, 27, 21, 12), zone))
         assertEquals("yesterday 3 PM", TimeText.ago(now, at(2026, 11, 26, 15), zone))
         assertEquals("Mon 8:30 AM", TimeText.ago(now, at(2026, 11, 23, 8, 30), zone))
