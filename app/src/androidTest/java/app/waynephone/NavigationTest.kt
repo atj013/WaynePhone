@@ -53,11 +53,9 @@ class NavigationTest : WayneTest() {
         see("Ring")
         tap("Flashlight")
         tap("Flashlight")
-        // No restart helper on the test phone: Restart shows the side-button steps instead.
-        tap("Restart")
-        see("To restart:")
-        tap("Restart")
-        gone("To restart:")
+        // Settings opens the phone's own Settings app.
+        tap("All phone settings")
+        intended(hasAction(Settings.ACTION_SETTINGS))
         see("Quick Settings")
         pressBack()
         assertHome()
@@ -71,6 +69,16 @@ class NavigationTest : WayneTest() {
         // WhatsApp isn't installed on the test phone: tapping it must not crash or leave the folder.
         tap("whatsapp")
         see("Text messages")
+        pressBack()
+        assertHome()
+    }
+
+    @Test
+    fun allAppsFromTheFolder() {
+        tap("Messaging")
+        tap("All Apps")
+        see("All Apps")
+        gone("Text messages")
         pressBack()
         assertHome()
     }
@@ -150,11 +158,6 @@ class NavigationTest : WayneTest() {
         see("Home Screen Configuration")
         tap("Edit", index = 1)
         tap("Cancel")
-        // Preview Quick Settings, then Back goes home.
-        tap("Open Quick Settings to try it")
-        see("Quick Settings")
-        pressBack()
-        assertHome()
         // Done and Back both leave it.
         tapDate(7)
         tap("Done")

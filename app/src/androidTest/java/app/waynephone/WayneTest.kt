@@ -32,7 +32,7 @@ import java.time.ZoneId
 
 /**
  * Shared setup for the screen tests. Each test starts like a freshly set-up phone: WayneUI is the
- * Home app, three tiles (Settings, Phone, a Messaging folder), no settings alerts, no calendar and
+ * Home app, three tiles (Settings, Phone, a Messaging folder), no settings alerts and
  * nothing new. Other apps that a tap would open are stubbed out (the intent is recorded instead), so
  * a test can check what Wayne's tap asked for without leaving WayneUI.
  */
@@ -58,7 +58,8 @@ abstract class WayneTest(
             Prefs.saveTiles(ctx, testTiles(ctx))
             ctx.getSharedPreferences("wayne", Context.MODE_PRIVATE).edit().putBoolean("qsTileAdded", true).commit()
             Prefs.setWatch(ctx, emptySet())
-            Prefs.setShowCalendar(ctx, false)
+            // Skip the first-open permission requests (they'd cover the screen with system dialogs).
+            Prefs.setAskedPermissions(ctx)
             configure(ctx)
             instrumentation.runOnMainSync { UnreadStore.set(ctx, emptyList()) }
             normalRinger()
@@ -181,11 +182,11 @@ abstract class WayneTest(
         Unread("call|$from|$minutesAgo", Defaults.dialer(ctx), from, "", System.currentTimeMillis() - minutesAgo * 60_000, missedCall = true, open = null, number = number)
 
     companion object {
-        /** Settings on its own on top; Phone and a Messaging folder (Text messages, WhatsApp) below. */
+        /** Settings on its own on top; Phone and a Messaging folder (Text messages, WhatsApp, All Apps) below. */
         fun testTiles(c: Context) = listOf(
             Defaults.quickSettingsTile(),
             Tile("phone", "Phone", TileKind.APP, listOf(Defaults.dialer(c)), TileIcon.PHONE, TileColor.GREEN),
-            Tile("messaging", "Messaging", TileKind.FOLDER, listOf(Defaults.sms(c), Defaults.WHATSAPP), TileIcon.CHAT, TileColor.BLUE),
+            Tile("messaging", "Messaging", TileKind.FOLDER, listOf(Defaults.sms(c), Defaults.WHATSAPP, AppLauncher.ALL_APPS), TileIcon.CHAT, TileColor.BLUE),
         )
     }
 }
