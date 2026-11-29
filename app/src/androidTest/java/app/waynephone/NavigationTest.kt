@@ -77,8 +77,9 @@ class NavigationTest : WayneTest() {
     fun allAppsFromTheFolder() {
         tap("Messaging")
         tap("All Apps")
+        // The folder's "Nothing new" lines are gone: this is the All Apps page.
+        gone("Nothing new")
         see("All Apps")
-        gone("Text messages")
         pressBack()
         assertHome()
     }
@@ -159,7 +160,6 @@ class NavigationTest : WayneTest() {
         tap("Edit", index = 1)
         tap("Cancel")
         // Done and Back both leave it.
-        tapDate(7)
         tap("Done")
         assertHome()
         tapDate(7)
