@@ -80,7 +80,7 @@ class NewMessagesTest : WayneTest() {
         arrive(missedCall("Linda", number = "5551234567"))
         see("Linda")
         see("Missed call")
-        tap("Call back")
+        tap("Call")
         intended(allOf(hasAction(Intent.ACTION_DIAL), hasData("tel:5551234567")))
     }
 
@@ -88,7 +88,7 @@ class NewMessagesTest : WayneTest() {
     fun missedCallWithoutANumberHasNoCallBack() {
         arrive(missedCall("Unknown caller", number = null))
         see("Missed call")
-        assertTrue(!exists("Call back"))
+        assertTrue(!exists("Call"))
     }
 
     @Test
@@ -103,7 +103,7 @@ class NewMessagesTest : WayneTest() {
         see("2 NEW")
         see("Bob")
         see("Linda")
-        see("Call back")
+        see("Call")
     }
 
     @Test

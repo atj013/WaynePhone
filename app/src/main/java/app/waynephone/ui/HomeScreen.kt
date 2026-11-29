@@ -265,21 +265,21 @@ fun UnreadRow(now: Long, zone: ZoneId, g: UnreadGroup, onOpen: (Unread) -> Unit,
             }
             val canCall = u.missedCall && (u.callBack != null || u.number != null)
             if (flat) {
-                // On home: one line each, with Call back beside "Missed call", so three fit.
+                // On home: one line each, with a short "Call" button beside "Missed call", so three fit.
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(line, color = Palette.Soft, fontSize = 21.sp, lineHeight = 26.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                    if (canCall) CallBack(u)
+                    Text(line, color = Palette.Soft, fontSize = 21.sp, lineHeight = 26.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = !canCall))
+                    if (canCall) CallBack(u, "Call")
                 }
             } else {
                 Text(line, color = Palette.Soft, fontSize = 21.sp, lineHeight = 26.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (canCall) Box(Modifier.padding(top = 8.dp)) { CallBack(u) }
+                if (canCall) Box(Modifier.padding(top = 8.dp)) { CallBack(u, "Call back") }
             }
         }
     }
 }
 
 @Composable
-private fun CallBack(u: Unread) {
+private fun CallBack(u: Unread, label: String) {
     val context = LocalContext.current
     val green = Palette.tile(TileColor.GREEN)
     Row(
@@ -296,7 +296,7 @@ private fun CallBack(u: Unread) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Icon(Icons.Outlined.Call, contentDescription = null, tint = green.ink, modifier = Modifier.size(24.dp))
-        Text("Call back", color = Palette.Text, fontSize = 21.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+        Text(label, color = Palette.Text, fontSize = 21.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
     }
 }
 
