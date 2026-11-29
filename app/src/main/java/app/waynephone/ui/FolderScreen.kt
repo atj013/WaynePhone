@@ -20,6 +20,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -152,5 +156,71 @@ fun AllNewScreen(now: Long, unread: List<Unread>, onOpen: (Unread) -> Unit) {
         ) {
             groups.forEach { g -> UnreadRow(now, zone, g, onOpen) }
         }
+    }
+}
+
+/**
+ * Every app on the phone, two across, a page at a time with big Back / More buttons instead of
+ * scrolling (taps only). Opened from an "All Apps" entry in a folder or tile.
+ */
+@Composable
+fun AllAppsScreen(onApp: (String) -> Unit) {
+    val context = LocalContext.current
+    val apps = remember { AppLauncher.installedApps(context).map { it.pkg } }
+    var page by remember { mutableIntStateOf(0) }
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(Palette.Bg)
+            .systemBarsPadding()
+            .padding(horizontal = 20.dp, vertical = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(horizontal = 6.dp)) {
+            AppIcon(AppLauncher.ALL_APPS, 40.dp)
+            Text("All Apps", color = Palette.Text, fontSize = 40.sp, fontWeight = FontWeight.Bold)
+        }
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            fun rowsIn(h: androidx.compose.ui.unit.Dp) = ((h + 12.dp) / 132.dp).toInt().coerceAtLeast(1)
+            // Leave room for the Back / More buttons only when one page isn't enough.
+            val onePage = apps.size <= rowsIn(maxHeight) * 2
+            val gridHeight = if (onePage) maxHeight else maxHeight - 86.dp
+            val rows = rowsIn(gridHeight)
+            val perPage = rows * 2
+            val pages = ((apps.size + perPage - 1) / perPage).coerceAtLeast(1)
+            val current = page.coerceIn(0, pages - 1)
+            val cell = (gridHeight - 12.dp * (rows - 1)) / rows
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                apps.drop(current * perPage).take(perPage).chunked(2).forEach { pair ->
+                    Row(Modifier.fillMaxWidth().height(cell), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        pair.forEach { pkg -> AppCell(pkg, emptyList(), onApp, Modifier.weight(1f).fillMaxHeight()) }
+                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+            }
+            if (pages > 1) {
+                Row(
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(72.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    PageButton("‹  Back", enabled = current > 0, Modifier.weight(1f)) { page = current - 1 }
+                    Text("${current + 1} of $pages", color = Palette.Muted, fontSize = 20.sp)
+                    PageButton("More  ›", enabled = current < pages - 1, Modifier.weight(1f)) { page = current + 1 }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PageButton(text: String, enabled: Boolean, modifier: Modifier, onTap: () -> Unit) {
+    Box(
+        modifier
+            .fillMaxHeight()
+            .bigTap(RoundedCornerShape(20.dp), if (enabled) Palette.Card else Palette.Bg, border = Palette.CardBorder) { if (enabled) onTap() },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, color = if (enabled) Palette.Text else Palette.CardBorder, fontSize = 24.sp, fontWeight = FontWeight.Bold)
     }
 }

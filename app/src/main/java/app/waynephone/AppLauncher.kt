@@ -19,6 +19,9 @@ data class AppInfo(val pkg: String, val label: String)
 /** Finds, names and opens apps. */
 object AppLauncher {
 
+    /** Not a real app: a folder or tile entry that opens WayneUI's list of every app. */
+    const val ALL_APPS = "@all-apps"
+
     private fun la(c: Context) = c.getSystemService(LauncherApps::class.java)
 
     private fun activity(c: Context, pkg: String): LauncherActivityInfo? =
@@ -36,6 +39,7 @@ object AppLauncher {
 
     /** The app's own name, with plain names for texts and calls. */
     fun label(c: Context, pkg: String): String = when {
+        pkg == ALL_APPS -> "All Apps"
         Defaults.isSms(c, pkg) -> "Text messages"
         Defaults.isDialer(c, pkg) -> "Phone"
         else -> activity(c, pkg)?.label?.toString() ?: pkg.substringAfterLast('.')

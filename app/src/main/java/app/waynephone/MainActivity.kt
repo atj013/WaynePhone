@@ -37,6 +37,7 @@ import app.waynephone.data.Unread
 import app.waynephone.data.UnreadStore
 import app.waynephone.data.HereLocation
 import app.waynephone.data.WeatherRepo
+import app.waynephone.ui.AllAppsScreen
 import app.waynephone.ui.AllNewScreen
 import app.waynephone.ui.ClockScreen
 import app.waynephone.ui.FolderScreen
@@ -72,6 +73,7 @@ private sealed interface Screen {
     data object Home : Screen
     data class Folder(val tileId: String) : Screen
     data object AllNew : Screen
+    data object AllApps : Screen
     data object Setup : Screen
     /** Quick Settings (troubleshooting). For now opened from Setup; how Wayne reaches it is still to decide. */
     data object Help : Screen
@@ -219,6 +221,7 @@ private fun Root(homePresses: Int) {
                             when {
                                 t.kind == TileKind.FOLDER -> screen = Screen.Folder(t.id)
                                 t.kind == TileKind.SETTINGS -> screen = Screen.Help
+                                t.packages.firstOrNull() == AppLauncher.ALL_APPS -> screen = Screen.AllApps
                                 t.packages.isNotEmpty() -> {
                                     UnreadStore.openedApp(context, t.packages.first())
                                     AppLauncher.launch(context, t.packages.first())
@@ -238,7 +241,13 @@ private fun Root(homePresses: Int) {
                 is Screen.Folder -> CompositionLocalProvider(LocalDensity provides wayneDensity) {
                     val tile = tiles.firstOrNull { it.id == s.tileId }
                     if (tile == null) LaunchedEffect(Unit) { screen = Screen.Home }
-                    else FolderScreen(tile, unread, onApp = { UnreadStore.openedApp(context, it); AppLauncher.launch(context, it) })
+                    else FolderScreen(tile, unread, onApp = {
+                        if (it == AppLauncher.ALL_APPS) screen = Screen.AllApps
+                        else { UnreadStore.openedApp(context, it); AppLauncher.launch(context, it) }
+                    })
+                }
+                Screen.AllApps -> CompositionLocalProvider(LocalDensity provides wayneDensity) {
+                    AllAppsScreen(onApp = { UnreadStore.openedApp(context, it); AppLauncher.launch(context, it) })
                 }
                 Screen.AllNew -> CompositionLocalProvider(LocalDensity provides wayneDensity) {
                     AllNewScreen(now, unread, onOpen = open)

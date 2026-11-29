@@ -14,6 +14,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -55,6 +56,16 @@ fun Modifier.bigTap(
 @Composable
 fun AppIcon(pkg: String, size: Dp) {
     val context = LocalContext.current
+    if (pkg == AppLauncher.ALL_APPS) {
+        val pink = Palette.tile(app.waynephone.TileColor.PINK)
+        Box(Modifier.size(size).background(pink.fill, RoundedCornerShape(size / 4)), contentAlignment = Alignment.Center) {
+            androidx.compose.material3.Icon(
+                androidx.compose.material.icons.Icons.Outlined.Apps, contentDescription = null, tint = pink.ink,
+                modifier = Modifier.size(size * 0.62f),
+            )
+        }
+        return
+    }
     val icon = remember(pkg) { AppLauncher.icon(context, pkg) }
     if (icon != null) {
         Image(icon, contentDescription = null, modifier = Modifier.size(size))

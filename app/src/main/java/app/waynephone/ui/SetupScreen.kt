@@ -540,7 +540,8 @@ private fun TileEditor(tile: Tile, isNew: Boolean, onSave: (Tile) -> Unit, onDel
 @Composable
 private fun AppPicker(multi: Boolean, selected: List<String>, onDone: (List<String>) -> Unit, onCancel: () -> Unit) {
     val context = LocalContext.current
-    val apps: List<AppInfo> = remember { AppLauncher.installedApps(context) }
+    // "All Apps" first: opens a list of every app on the phone.
+    val apps: List<AppInfo> = remember { listOf(AppInfo(AppLauncher.ALL_APPS, "All Apps")) + AppLauncher.installedApps(context) }
     var query by remember { mutableStateOf("") }
     var picked by remember { mutableStateOf(selected) }
     BackHandler { onCancel() }
