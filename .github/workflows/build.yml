@@ -1,7 +1,7 @@
 name: Build APK
 
 # Every push to main runs the tests and builds a signed release APK, attached to the run as
-# "WaynePhone-apk". Pushing a tag like v1 also publishes it as a GitHub Release for easy download.
+# "WayneUI-apk". Pushing a tag like v1 also publishes it as a GitHub Release for easy download.
 on:
   push:
     branches: [main]
@@ -48,15 +48,15 @@ jobs:
           WAYNE_KEY_PASSWORD: ${{ secrets.WAYNE_KEY_PASSWORD }}
         run: |
           ./gradlew :app:assembleRelease
-          cp app/build/outputs/apk/release/app-release.apk "WaynePhone-${GITHUB_RUN_NUMBER}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "WayneUI-${GITHUB_RUN_NUMBER}.apk"
 
       - uses: actions/upload-artifact@v5
         with:
-          name: WaynePhone-apk
-          path: WaynePhone-*.apk
+          name: WayneUI-apk
+          path: WayneUI-*.apk
 
       - name: Publish release
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" WaynePhone-*.apk --title "$GITHUB_REF_NAME" --generate-notes
+        run: gh release create "$GITHUB_REF_NAME" WayneUI-*.apk --title "$GITHUB_REF_NAME" --generate-notes

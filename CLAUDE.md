@@ -1,4 +1,4 @@
-# WaynePhone
+# WayneUI
 
 A simple Android home screen for Wayne, an elderly relative who struggles with tech. Samsung Galaxy
 A54, latest One UI, font size and display zoom maxed, Easy mode off. He mostly uses WhatsApp,

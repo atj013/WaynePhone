@@ -1,4 +1,4 @@
-# WaynePhone
+# WayneUI
 
 A simple Android home screen for Wayne (Samsung Galaxy A54). Big text, taps only, and new
 messages and missed calls shown front and center so they don't get lost in the notification drawer.
@@ -22,7 +22,7 @@ Kotlin + Jetpack Compose, minSdk 31. Built from the plumbing of
 ## Getting the APK
 
 GitHub Actions builds a release APK on every push to `main`: open the latest run under
-**Actions → Build APK** and download **WaynePhone-apk**. Push a tag such as `v1` to also publish it as
+**Actions → Build APK** and download **WayneUI-apk**. Push a tag such as `v1` to also publish it as
 a GitHub Release.
 
 Every APK must be signed with the same key or Android won't install it over the existing copy.
@@ -53,20 +53,20 @@ which wipes Wayne's tile setup.
 ## Setting up Wayne's phone
 
 1. Copy the APK to the phone and open it. Allow "Install unknown apps" for the app you opened it from.
-2. Open **Wayne Home**. Tap the date (under the clock) 7 times. This opens Home Screen Configuration.
+2. Open **WayneUI**. Tap the date (under the clock) 7 times. This opens Home Screen Configuration.
 3. There, under **Phone setup**:
-   - **Make Home**, and pick Wayne Home.
+   - **Make Home**, and pick WayneUI.
    - **New message alerts → Turn on**. Android 13+ blocks this for sideloaded apps at first. If it
      says "Restricted setting", tap **Open App info**, then the **⋮** menu → **Allow restricted
      settings**, and try **Turn on** again.
    - **Calendar → Allow**.
    - **Do not disturb control → Allow** (lets Quick Settings turn Do Not Disturb off).
-   - Optional: **Restart button → Turn on**, then Installed apps → Wayne Home restart button.
+   - Optional: **Quick Settings helper → Turn on**, then Installed apps → WayneUI restart button.
      This lets Restart open the power menu (it may also need "Allow restricted settings").
      Without it, Restart shows the side-button steps instead.
 4. Under **Weather**, type his town and tap **Find**, then pick it (Open-Meteo, no account needed). Optionally, **Choose app** under it so tapping the weather opens his weather app.
 5. Check the tiles and the Messaging folder, and tick the apps under **Show new messages from**.
-6. In Samsung's battery settings, make sure Wayne Home isn't in "Sleeping apps" or "Deep sleeping apps".
+6. In Samsung's battery settings, make sure WayneUI isn't in "Sleeping apps" or "Deep sleeping apps".
 
 To go back to Samsung's home screen: **Settings → Apps → Choose default apps → Home app**.
 

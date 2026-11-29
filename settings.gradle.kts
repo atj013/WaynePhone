@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "WaynePhone"
+rootProject.name = "WayneUI"
 include(":app")

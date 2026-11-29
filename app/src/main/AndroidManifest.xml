@@ -39,7 +39,7 @@
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
-        android:theme="@style/Theme.WaynePhone">
+        android:theme="@style/Theme.WayneUI">
 
         <activity
             android:name=".MainActivity"

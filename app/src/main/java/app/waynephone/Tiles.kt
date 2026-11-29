@@ -11,7 +11,7 @@ enum class TileKind {
     /** Opens a full-screen folder listing several apps (e.g. "Messaging"). */
     FOLDER,
 
-    /** Opens WaynePhone's own Quick Settings page (ringer, Wi-Fi, restart...). */
+    /** Opens WayneUI's own Quick Settings page (ringer, Wi-Fi, restart...). */
     SETTINGS,
 }
 
