@@ -292,19 +292,26 @@ fun UnreadRow(now: Long, zone: ZoneId, g: UnreadGroup, onOpen: (Unread) -> Unit,
     }
 }
 
+/** Set by MainActivity: shows "Call …?" for a missed call, then rings it. */
+val LocalCallBack = androidx.compose.runtime.staticCompositionLocalOf<(Unread) -> Unit> { {} }
+
+/** After "Call …?": rings the number straight away when allowed, else the app's own call-back action. */
+fun placeCallBack(context: android.content.Context, u: Unread) {
+    UnreadStore.opened(context, u)
+    app.waynephone.Prefs.setMissedSeen(context, System.currentTimeMillis())
+    val number = u.number
+    if (number != null) app.waynephone.data.Calls.call(context, number)
+    else u.callBack?.let { AppLauncher.send(it) }
+}
+
 @Composable
 private fun CallBack(u: Unread, label: String?) {
-    val context = LocalContext.current
+    val onCallBack = LocalCallBack.current
     val green = Palette.tile(TileColor.GREEN)
     Row(
         Modifier
             .heightIn(min = 52.dp)
-            .bigTap(RoundedCornerShape(16.dp), green.fill, border = green.border) {
-                UnreadStore.opened(context, u)
-                app.waynephone.Prefs.setMissedSeen(context, System.currentTimeMillis())
-                val sent = u.callBack?.let { AppLauncher.send(it) } ?: false
-                if (!sent) AppLauncher.start(context, Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(u.number.orEmpty()))))
-            }
+            .bigTap(RoundedCornerShape(16.dp), green.fill, border = green.border) { onCallBack(u) }
             // Icon only (on home): a square green phone button, so the caller's number fits.
             .then(if (label == null) Modifier.widthIn(min = 64.dp) else Modifier)
             .padding(horizontal = 16.dp),

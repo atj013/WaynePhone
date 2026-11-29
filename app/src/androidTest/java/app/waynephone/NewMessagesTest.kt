@@ -8,6 +8,7 @@ import androidx.test.espresso.intent.matcher.IntentMatchers.hasAction
 import androidx.test.espresso.intent.matcher.IntentMatchers.hasData
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.hamcrest.Matchers.allOf
+import org.hamcrest.Matchers.anyOf
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -81,7 +82,10 @@ class NewMessagesTest : WayneTest() {
         see("Linda")
         see("Missed call")
         tap("Call")
-        intended(allOf(hasAction(Intent.ACTION_DIAL), hasData("tel:5551234567")))
+        // "Call Linda?" first, then it rings (or opens the keypad without the phone permission).
+        see("Call Linda?")
+        tap("Call")
+        intended(allOf(anyOf(hasAction(Intent.ACTION_CALL), hasAction(Intent.ACTION_DIAL)), hasData("tel:5551234567")))
     }
 
     @Test

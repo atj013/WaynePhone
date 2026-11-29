@@ -1,6 +1,7 @@
 package app.waynephone.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -111,7 +112,16 @@ private fun Heading(text: String) {
 @Composable
 private fun Avatar(name: String, size: androidx.compose.ui.unit.Dp) {
     Box(Modifier.size(size).background(avatarColor(name), CircleShape), contentAlignment = Alignment.Center) {
-        Text(name.trim().take(1).uppercase(), color = CallInk, fontSize = (size.value * 0.46f).sp, fontWeight = FontWeight.Bold)
+        val first = name.trim().firstOrNull()
+        if (first?.isLetter() == true) {
+            Text(first.uppercase(), color = CallInk, fontSize = (size.value * 0.46f).sp, fontWeight = FontWeight.Bold)
+        } else {
+            // Just a number: a person icon instead of "(" or a digit.
+            androidx.compose.material3.Icon(
+                androidx.compose.material.icons.Icons.Outlined.Person, contentDescription = null, tint = CallInk,
+                modifier = Modifier.size(size * 0.55f),
+            )
+        }
     }
 }
 
@@ -164,7 +174,7 @@ private fun CallButton(text: String, modifier: Modifier, fontSize: Int, onTap: (
     }
 }
 
-/** "Call Linda?" before any call from the Phone page. Back (navbar) goes home; Cancel goes back to the Phone page. */
+/** "Call Linda?" before any call (Phone page and missed-call buttons). Back (navbar) goes home; Cancel goes back where it came from. */
 @Composable
 fun ConfirmCallScreen(name: String, onCall: () -> Unit, onCancel: () -> Unit) {
     Column(

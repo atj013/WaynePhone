@@ -77,7 +77,8 @@ private sealed interface Screen {
     data class Folder(val tileId: String) : Screen
     data object AllNew : Screen
     data object Phone : Screen
-    data class ConfirmCall(val name: String, val number: String) : Screen
+    /** [missed] is set for a missed call's Call button; Cancel returns to [back]. */
+    data class ConfirmCall(val name: String, val number: String, val back: Screen = Phone, val missed: Unread? = null) : Screen
     data object AllApps : Screen
     data object Setup : Screen
     /** Quick Settings (troubleshooting). For now opened from Setup; how Wayne reaches it is still to decide. */
@@ -240,7 +241,14 @@ private fun Root(homePresses: Int) {
     val wayneDensity = Density(base.density * widthDp / DESIGN_WIDTH_DP, fontScale = 1f)
     val setupDensity = Density(base.density, fontScale = base.fontScale.coerceAtMost(1.15f))
 
+    // A missed call's Call button (home and See all): "Call …?" first, then ring.
+    val onCallBack: (Unread) -> Unit = { u -> screen = Screen.ConfirmCall(u.from, u.number.orEmpty(), back = screen, missed = u) }
+    fun ring(s: Screen.ConfirmCall) {
+        if (s.missed != null) app.waynephone.ui.placeCallBack(context, s.missed) else Calls.call(context, s.number)
+    }
+
     MaterialTheme(colorScheme = darkColorScheme(background = Palette.Bg, surface = Palette.Bg, primary = Palette.Accent)) {
+        CompositionLocalProvider(app.waynephone.ui.LocalCallBack provides onCallBack) {
         Box(Modifier.fillMaxSize().background(Palette.Bg)) {
             when (val s = screen) {
                 Screen.Home -> CompositionLocalProvider(LocalDensity provides wayneDensity) {
@@ -298,14 +306,15 @@ private fun Root(homePresses: Int) {
                     // If it's refused, Calls.call falls back to the keypad with the number filled in.
                     val askCall = androidx.activity.compose.rememberLauncherForActivityResult(
                         androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
-                    ) { Calls.call(context, s.number) }
+                    ) { ring(s) }
                     ConfirmCallScreen(
                         name = s.name,
                         onCall = {
-                            if (Calls.canCall(context)) Calls.call(context, s.number)
+                            // A missed call with no number (e.g. WhatsApp) rings through that app; no phone permission needed.
+                            if (Calls.canCall(context) || s.number.isEmpty()) ring(s)
                             else askCall.launch(android.Manifest.permission.CALL_PHONE)
                         },
-                        onCancel = { screen = Screen.Phone },
+                        onCancel = { screen = s.back },
                     )
                 }
                 Screen.AllApps -> CompositionLocalProvider(LocalDensity provides wayneDensity) {
@@ -358,6 +367,7 @@ private fun Root(homePresses: Int) {
                     )
                 }
             }
+        }
         }
     }
 }
