@@ -7,6 +7,8 @@ messages and missed calls shown front and center so they don't get lost in the n
   called (and "See all" when there are more); the next calendar event; and big tiles.
 - **Tiles** open one app or a folder of apps. It starts with Phone and Messaging (WhatsApp, Text
   messages); more folders get added in Home Screen Configuration once we know what else Wayne uses.
+- **Phone page** (the Phone tile): up to 6 people to call (4 fit best), the last 3 calls with a
+  Call button each, and **Dial a number** for the keypad. Every call asks "Call Linda?" first.
 - **Nothing new:** a calm "No new messages or calls" line, and the calendar shows the next 3 events.
 - **Tap the time** for big Alarms and Timer buttons (they open Samsung Clock), with the next alarm shown.
 - **Quick Settings:** Wi-Fi, internet, ringer, Do Not Disturb and airplane mode in plain words.
@@ -60,12 +62,14 @@ which wipes Wayne's tile setup.
      says "Restricted setting", tap **Open App info**, then the **⋮** menu → **Allow restricted
      settings**, and try **Turn on** again.
    - **Calendar → Allow**.
+   - **Phone page → Allow** (recent calls, and ringing straight after "Call …?").
    - **Do not disturb control → Allow** (lets Quick Settings turn Do Not Disturb off).
    - Optional: **Quick Settings helper → Turn on**, then Installed apps → WayneUI restart button.
      This lets Restart open the power menu (it may also need "Allow restricted settings").
      Without it, Restart shows the side-button steps instead.
 4. Under **Weather**, type his town and tap **Find**, then pick it (Open-Meteo, no account needed). Optionally, **Choose app** under it so tapping the weather opens his weather app.
-5. Check the tiles and the Messaging folder, and tick the apps under **Show new messages from**.
+5. Under **Phone page: people to call**, tap **Add a person from Contacts** for each favorite.
+   Check the tiles and the Messaging folder, and tick the apps under **Show new messages from**.
 6. In Samsung's battery settings, make sure WayneUI isn't in "Sleeping apps" or "Deep sleeping apps".
 
 To go back to Samsung's home screen: **Settings → Apps → Choose default apps → Home app**.

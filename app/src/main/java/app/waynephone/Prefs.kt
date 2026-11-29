@@ -7,7 +7,13 @@ object Prefs {
     private fun p(c: Context) = c.getSharedPreferences("wayne", Context.MODE_PRIVATE)
 
     fun tiles(c: Context): List<Tile> {
-        val tiles = TileCodec.decode(p(c).getString("tiles", null)) ?: Defaults.tiles(c).also { saveTiles(c, it) }
+        var tiles = TileCodec.decode(p(c).getString("tiles", null)) ?: Defaults.tiles(c).also { saveTiles(c, it) }
+        if (!p(c).getBoolean("phonePage", false)) {
+            // Once: the Phone tile now opens the Phone page instead of the dialer.
+            tiles = Defaults.usePhonePage(tiles) { Defaults.isDialer(c, it) }
+            saveTiles(c, tiles)
+            p(c).edit().putBoolean("phonePage", true).apply()
+        }
         if (p(c).getBoolean("qsTileAdded", false)) return tiles
         // Once: give home a Quick Settings tile, in an unused (not set up) tile's place, else on top.
         val withQs = Defaults.addQuickSettings(tiles)
@@ -18,6 +24,14 @@ object Prefs {
 
     fun saveTiles(c: Context, tiles: List<Tile>) {
         p(c).edit().putString("tiles", TileCodec.encode(tiles)).apply()
+    }
+
+    /** People on the Phone page, in order (at most [app.waynephone.data.Calls.MAX_FAVORITES]). */
+    fun favorites(c: Context): List<app.waynephone.data.Favorite> =
+        app.waynephone.data.Calls.decode(p(c).getString("favorites", null))
+
+    fun saveFavorites(c: Context, favs: List<app.waynephone.data.Favorite>) {
+        p(c).edit().putString("favorites", app.waynephone.data.Calls.encode(favs)).apply()
     }
 
     /** Apps whose notifications show as "new" on the home screen. */

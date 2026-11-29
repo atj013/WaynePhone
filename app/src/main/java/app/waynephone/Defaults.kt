@@ -30,7 +30,7 @@ object Defaults {
         val messaging = listOf(WHATSAPP, sms(c), MESSENGER).filter { AppLauncher.isInstalled(c, it) }
             .ifEmpty { listOf(sms(c)) }
         return listOf(
-            Tile("phone", "Phone", TileKind.APP, listOf(dialer(c)), TileIcon.PHONE, TileColor.GREEN),
+            Tile("phone", "Phone", TileKind.PHONE, listOf(dialer(c)), TileIcon.PHONE, TileColor.GREEN),
             Tile("messaging", "Messaging", TileKind.FOLDER, messaging, TileIcon.CHAT, TileColor.BLUE),
         )
     }
@@ -43,6 +43,11 @@ object Defaults {
         val empty = tiles.indexOfFirst { it.packages.isEmpty() }
         return if (empty >= 0) tiles.toMutableList().apply { set(empty, quickSettingsTile()) }
         else listOf(quickSettingsTile()) + tiles
+    }
+
+    /** Turns an old "opens the dialer" tile into the Phone page. Other tiles are left alone. */
+    fun usePhonePage(tiles: List<Tile>, isDialer: (String) -> Boolean): List<Tile> = tiles.map { t ->
+        if (t.kind == TileKind.APP && t.packages.size == 1 && isDialer(t.packages[0])) t.copy(kind = TileKind.PHONE) else t
     }
 
     fun unreadApps(c: Context): Set<String> = setOf(

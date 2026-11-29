@@ -71,6 +71,8 @@ import app.waynephone.TileIcon
 import app.waynephone.TileKind
 import app.waynephone.Prefs
 import app.waynephone.data.Watch
+import app.waynephone.data.Calls
+import app.waynephone.data.Favorite
 import app.waynephone.data.CalendarRepo
 import app.waynephone.data.PhoneHelp
 import app.waynephone.data.HereLocation
@@ -90,6 +92,8 @@ import java.util.UUID
 fun SetupScreen(
     tiles: List<Tile>,
     onTiles: (List<Tile>) -> Unit,
+    favorites: List<Favorite>,
+    onFavorites: (List<Favorite>) -> Unit,
     unreadApps: Set<String>,
     onUnreadApps: (Set<String>) -> Unit,
     place: Place?,
@@ -147,6 +151,11 @@ fun SetupScreen(
         if (ok) onCalendarGranted()
     }
     val homeAsk = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { checks++ }
+    val callsAsk = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { checks++ }
+    val pickFavorite = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        val f = r.data?.data?.let { Calls.picked(context, it) }
+        if (f != null && favorites.size < Calls.MAX_FAVORITES) onFavorites(favorites + f)
+    }
 
     val roles = context.getSystemService(RoleManager::class.java)
     val isHome = remember(checks) { roles?.isRoleHeld(RoleManager.ROLE_HOME) == true }
@@ -154,6 +163,7 @@ fun SetupScreen(
     val hasCalendar = remember(checks) { CalendarRepo.hasPermission(context) }
     val hasDnd = remember(checks) { PhoneHelp.canControlDnd(context) }
     val hasRestart = remember(checks) { PhoneHelp.canRestart(context) }
+    val hasCalls = remember(checks) { Calls.canReadLog(context) && Calls.canCall(context) }
     var setupOpen by remember { mutableStateOf(false) }
 
     LazyColumn(
@@ -175,7 +185,7 @@ fun SetupScreen(
 
         item {
             // One line when everything's on; tap to see each permission.
-            val missing = listOf(isHome, hasNotif, hasCalendar, hasDnd, hasRestart).count { !it }
+            val missing = listOf(isHome, hasNotif, hasCalendar, hasCalls, hasDnd, hasRestart).count { !it }
             Row(
                 Modifier
                     .padding(top = 14.dp)
@@ -231,6 +241,14 @@ fun SetupScreen(
 
         item {
             StatusRow(
+                "Phone page",
+                if (hasCalls) "Shows recent calls and rings straight after \"Call …?\""
+                else "Needs call log and phone permission for recent calls and one-tap calling",
+                hasCalls, "Allow",
+            ) { callsAsk.launch(arrayOf(Manifest.permission.READ_CALL_LOG, Manifest.permission.CALL_PHONE)) }
+        }
+        item {
+            StatusRow(
                 "Do not disturb control",
                 if (hasDnd) "Quick Settings can turn Do Not Disturb off" else "Lets Quick Settings turn Do Not Disturb off",
                 hasDnd, "Allow",
@@ -276,6 +294,36 @@ fun SetupScreen(
                     editing = Tile(newId(), "New folder", TileKind.FOLDER, emptyList(), TileIcon.APPS, TileColor.PINK); editingIsNew = true
                 }, modifier = Modifier.weight(1f)) { Text("Add folder", color = Palette.Text) }
             }
+        }
+
+        item { Section("Phone page: people to call (up to ${Calls.MAX_FAVORITES}, 4 fit best)") }
+        items(favorites.size) { i ->
+            val f = favorites[i]
+            Row(
+                Modifier.fillMaxWidth().background(Palette.Card, RoundedCornerShape(14.dp)).padding(start = 14.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(f.name, color = Palette.Text, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                    Text(f.number, color = Palette.Muted, fontSize = 14.sp)
+                }
+                IconButton(onClick = { onFavorites(favorites.move(i, i - 1)) }, enabled = i > 0) {
+                    Icon(Icons.Outlined.ArrowUpward, contentDescription = "Move up", tint = if (i > 0) Palette.Soft else Palette.CardBorder)
+                }
+                IconButton(onClick = { onFavorites(favorites.move(i, i + 1)) }, enabled = i < favorites.lastIndex) {
+                    Icon(Icons.Outlined.ArrowDownward, contentDescription = "Move down", tint = if (i < favorites.lastIndex) Palette.Soft else Palette.CardBorder)
+                }
+                IconButton(onClick = { onFavorites(favorites.filterIndexed { j, _ -> j != i }) }) {
+                    Icon(Icons.Outlined.Close, contentDescription = "Remove", tint = Palette.Muted)
+                }
+            }
+        }
+        item {
+            OutlinedButton(
+                onClick = { runCatching { pickFavorite.launch(Calls.pickIntent()) } },
+                enabled = favorites.size < Calls.MAX_FAVORITES,
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text(if (favorites.size < Calls.MAX_FAVORITES) "Add a person from Contacts" else "Full (${Calls.MAX_FAVORITES} people)", color = Palette.Text) }
         }
 
         item { Section("Hide new messages older than") }
@@ -388,6 +436,7 @@ private fun <T> List<T>.move(from: Int, to: Int): List<T> {
 
 private fun describe(context: android.content.Context, t: Tile): String = when {
     t.kind == TileKind.SETTINGS -> "Opens Quick Settings"
+    t.kind == TileKind.PHONE -> "Opens the Phone page (people, recent calls, keypad)"
     t.packages.isEmpty() -> "Not set up yet"
     t.kind == TileKind.APP -> "Opens " + AppLauncher.label(context, t.packages.first())
     else -> "Folder: " + t.packages.joinToString(", ") { AppLauncher.label(context, it) }
@@ -461,11 +510,16 @@ private fun TileEditor(tile: Tile, isNew: Boolean, onSave: (Tile) -> Unit, onDel
             FilterChip(selected = t.kind == TileKind.FOLDER, onClick = { t = t.copy(kind = TileKind.FOLDER) }, label = { Text("Folder of apps") })
         }
         FilterChip(
+            selected = t.kind == TileKind.PHONE,
+            onClick = { t = t.copy(kind = TileKind.PHONE, packages = listOf(Defaults.dialer(context))) },
+            label = { Text("Opens the Phone page") },
+        )
+        FilterChip(
             selected = t.kind == TileKind.SETTINGS,
             onClick = { t = t.copy(kind = TileKind.SETTINGS, packages = emptyList()) },
             label = { Text("Opens Quick Settings") },
         )
-        if (t.kind != TileKind.SETTINGS) {
+        if (t.kind != TileKind.SETTINGS && t.kind != TileKind.PHONE) {
         Column(Modifier.fillMaxWidth().background(Palette.Card, RoundedCornerShape(14.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (t.packages.isEmpty()) Text("No app chosen yet", color = Palette.Muted, fontSize = 16.sp)
             t.packages.forEach { pkg ->

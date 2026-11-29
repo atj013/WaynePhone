@@ -1,0 +1,115 @@
+package app.waynephone.data
+
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.CallLog
+import android.provider.ContactsContract
+import android.telephony.PhoneNumberUtils
+import app.waynephone.AppLauncher
+import app.waynephone.TimeText
+import org.json.JSONArray
+import org.json.JSONObject
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
+import java.util.Locale
+
+/** A person on the Phone page's "Tap a name to call" grid. Chosen by family in Setup. */
+data class Favorite(val name: String, val number: String)
+
+/** One line of "Recent calls". */
+data class RecentCall(val name: String, val number: String, val type: Int, val time: Long) {
+    val missed get() = type == CallLog.Calls.MISSED_TYPE
+}
+
+object Calls {
+    /** The Phone page fits this many favorites, two across, without scrolling. */
+    const val MAX_FAVORITES = 6
+    const val RECENT_COUNT = 3
+
+    fun encode(favs: List<Favorite>): String = JSONArray().apply {
+        favs.forEach { put(JSONObject().put("name", it.name).put("number", it.number)) }
+    }.toString()
+
+    fun decode(json: String?): List<Favorite> {
+        if (json.isNullOrBlank()) return emptyList()
+        val arr = runCatching { JSONArray(json) }.getOrNull() ?: return emptyList()
+        return (0 until arr.length()).mapNotNull { i ->
+            runCatching { arr.getJSONObject(i).let { Favorite(it.getString("name"), it.getString("number")) } }.getOrNull()
+        }.take(MAX_FAVORITES)
+    }
+
+    fun canReadLog(c: Context) = c.checkSelfPermission(Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED
+    fun canCall(c: Context) = c.checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED
+
+    /** The last few calls, one per number, newest first. Empty without call-log permission. */
+    fun recent(c: Context, count: Int = RECENT_COUNT): List<RecentCall> {
+        if (!canReadLog(c)) return emptyList()
+        val out = mutableListOf<RecentCall>()
+        runCatching {
+            c.contentResolver.query(
+                CallLog.Calls.CONTENT_URI,
+                arrayOf(CallLog.Calls.CACHED_NAME, CallLog.Calls.NUMBER, CallLog.Calls.TYPE, CallLog.Calls.DATE),
+                null, null, CallLog.Calls.DATE + " DESC",
+            )?.use { cur ->
+                val seen = mutableSetOf<String>()
+                while (cur.moveToNext() && out.size < count) {
+                    val number = cur.getString(1).orEmpty()
+                    val type = cur.getInt(2)
+                    if (number.isBlank() || type == CallLog.Calls.BLOCKED_TYPE) continue
+                    if (!seen.add(PhoneNumberUtils.normalizeNumber(number))) continue
+                    val name = cur.getString(0)?.takeIf { it.isNotBlank() }
+                        ?: PhoneNumberUtils.formatNumber(number, Locale.getDefault().country) ?: number
+                    out += RecentCall(name, number, type, cur.getLong(3))
+                }
+            }
+        }
+        return out
+    }
+
+    /** "Missed call, 10:42 AM", "Called you, yesterday", "You called, Tuesday". */
+    fun describe(type: Int, time: Long, now: Long, zone: ZoneId): String {
+        val what = when (type) {
+            CallLog.Calls.MISSED_TYPE -> "Missed call"
+            CallLog.Calls.OUTGOING_TYPE -> "You called"
+            CallLog.Calls.REJECTED_TYPE -> "Declined"
+            CallLog.Calls.VOICEMAIL_TYPE -> "Voicemail"
+            else -> "Called you"
+        }
+        val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+        val day = Instant.ofEpochMilli(time).atZone(zone).toLocalDate()
+        val days = ChronoUnit.DAYS.between(day, today)
+        val `when` = when {
+            days <= 0L -> TimeText.time(time, zone)
+            days == 1L -> "yesterday"
+            days < 7 -> DateTimeFormatter.ofPattern("EEEE", Locale.US).format(day)
+            else -> DateTimeFormatter.ofPattern("MMM d", Locale.US).format(day)
+        }
+        return "$what, $`when`"
+    }
+
+    /** Rings [number] straight away when allowed (Wayne already said yes), else opens the keypad with it filled in. */
+    fun call(c: Context, number: String) {
+        val uri = Uri.parse("tel:" + Uri.encode(number))
+        if (canCall(c) && AppLauncher.start(c, Intent(Intent.ACTION_CALL, uri))) return
+        AppLauncher.start(c, Intent(Intent.ACTION_DIAL, uri))
+    }
+
+    fun openKeypad(c: Context) = AppLauncher.start(c, Intent(Intent.ACTION_DIAL))
+
+    /** For Setup's "Add favorite": the contacts app's phone-number picker. */
+    fun pickIntent() = Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI)
+
+    /** Reads the picked number (the picker grants access to just that row). */
+    fun picked(c: Context, uri: Uri): Favorite? = runCatching {
+        c.contentResolver.query(
+            uri,
+            arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER),
+            null, null, null,
+        )?.use { cur -> if (cur.moveToFirst()) Favorite(cur.getString(0).orEmpty().ifBlank { cur.getString(1) }, cur.getString(1)) else null }
+    }.getOrNull()
+}

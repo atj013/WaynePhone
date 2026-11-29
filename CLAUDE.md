@@ -18,7 +18,8 @@ calls and texts. The #1 job: he must not miss texts or calls.
 - `Tiles.kt` tile model + JSON, `Prefs.kt` on-phone settings, `Defaults.kt` first-run tiles.
 - `data/UnreadListener.kt` turns message and missed-call notifications into home-screen items.
 - `data/PhoneHelp.kt` phone state + fixes for the Quick Settings page (`ui/HelpScreen.kt`).
-- `ui/`: HomeScreen, FolderScreen (+ AllNewScreen), HelpScreen, SetupScreen (Home Screen Configuration), Palette.
+- `data/Calls.kt` favorites, recent calls and calling for the Phone page (`ui/PhoneScreen.kt`, with the "Call …?" confirm).
+- `ui/`: HomeScreen, PhoneScreen, FolderScreen (+ AllNewScreen), HelpScreen, SetupScreen (Home Screen Configuration), Palette.
 
 ## Commands
 - Unit tests: `./gradlew :app:testDebugUnitTest`

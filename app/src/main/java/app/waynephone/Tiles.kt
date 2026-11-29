@@ -13,6 +13,9 @@ enum class TileKind {
 
     /** Opens WayneUI's own Quick Settings page (ringer, Wi-Fi, restart...). */
     SETTINGS,
+
+    /** Opens WayneUI's Phone page: favorite people, recent calls and the keypad. */
+    PHONE,
 }
 
 /** The picture on a tile. Drawn by ui/Icons.kt. */

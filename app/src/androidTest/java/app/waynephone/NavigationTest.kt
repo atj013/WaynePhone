@@ -134,9 +134,11 @@ class NavigationTest : WayneTest() {
     }
 
     @Test
-    fun phoneTileOpensTheDialerAndHomeComesBack() {
+    fun phoneTileOpensThePhonePageAndKeypad() {
         tap("Phone")
-        // The real dialer opens (or a "Couldn't open that" note if there isn't one).
+        see(hasText("Dial a number") and hasClickAction(), what = "the Phone page's keypad button")
+        tap("Dial a number")
+        // The real keypad opens (or a "Couldn't open that" note if there isn't one).
         device.wait(Until.gone(By.pkg(ctx.packageName)), 5_000)
         pressHome()
         assertHome()

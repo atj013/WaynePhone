@@ -43,6 +43,9 @@ import app.waynephone.ui.ClockScreen
 import app.waynephone.ui.FolderScreen
 import app.waynephone.ui.HelpScreen
 import app.waynephone.ui.HomeScreen
+import app.waynephone.ui.PhoneScreen
+import app.waynephone.ui.ConfirmCallScreen
+import app.waynephone.data.Calls
 import app.waynephone.ui.Palette
 import app.waynephone.ui.SetupScreen
 import kotlinx.coroutines.Dispatchers
@@ -73,6 +76,8 @@ private sealed interface Screen {
     data object Home : Screen
     data class Folder(val tileId: String) : Screen
     data object AllNew : Screen
+    data object Phone : Screen
+    data class ConfirmCall(val name: String, val number: String) : Screen
     data object AllApps : Screen
     data object Setup : Screen
     /** Quick Settings (troubleshooting). For now opened from Setup; how Wayne reaches it is still to decide. */
@@ -103,6 +108,7 @@ private fun Root(homePresses: Int) {
 
     var screen by remember { mutableStateOf<Screen>(Screen.Home) }
     var tiles by remember { mutableStateOf(Prefs.tiles(context)) }
+    var favorites by remember { mutableStateOf(Prefs.favorites(context)) }
     var unreadApps by remember { mutableStateOf(Prefs.unreadApps(context)) }
     var showCalendar by remember { mutableStateOf(Prefs.showCalendar(context)) }
 
@@ -166,7 +172,12 @@ private fun Root(homePresses: Int) {
     LaunchedEffect(Unit) {
         if (!Prefs.askedPermissions(context)) {
             Prefs.setAskedPermissions(context)
-            askRuntime.launch(arrayOf(android.Manifest.permission.READ_CALENDAR, android.Manifest.permission.ACCESS_COARSE_LOCATION))
+            askRuntime.launch(
+                arrayOf(
+                    android.Manifest.permission.READ_CALENDAR, android.Manifest.permission.ACCESS_COARSE_LOCATION,
+                    android.Manifest.permission.READ_CALL_LOG, android.Manifest.permission.CALL_PHONE,
+                ),
+            )
         }
     }
 
@@ -221,6 +232,7 @@ private fun Root(homePresses: Int) {
                             when {
                                 t.kind == TileKind.FOLDER -> screen = Screen.Folder(t.id)
                                 t.kind == TileKind.SETTINGS -> screen = Screen.Help
+                                t.kind == TileKind.PHONE -> screen = Screen.Phone
                                 t.packages.firstOrNull() == AppLauncher.ALL_APPS -> screen = Screen.AllApps
                                 t.packages.isNotEmpty() -> {
                                     UnreadStore.openedApp(context, t.packages.first())
@@ -246,6 +258,26 @@ private fun Root(homePresses: Int) {
                         else { UnreadStore.openedApp(context, it); AppLauncher.launch(context, it) }
                     })
                 }
+                Screen.Phone -> CompositionLocalProvider(LocalDensity provides wayneDensity) {
+                    // Re-read on every visit and return (a call just made shows at the top).
+                    val recent by produceState(emptyList<app.waynephone.data.RecentCall>(), resumes, now) {
+                        value = withContext(Dispatchers.IO) { Calls.recent(context) }
+                    }
+                    PhoneScreen(
+                        now = now,
+                        favorites = favorites,
+                        recent = recent,
+                        onCall = { name, number -> screen = Screen.ConfirmCall(name, number) },
+                        onKeypad = { Calls.openKeypad(context) },
+                    )
+                }
+                is Screen.ConfirmCall -> CompositionLocalProvider(LocalDensity provides wayneDensity) {
+                    ConfirmCallScreen(
+                        name = s.name,
+                        onCall = { Calls.call(context, s.number) },
+                        onCancel = { screen = Screen.Phone },
+                    )
+                }
                 Screen.AllApps -> CompositionLocalProvider(LocalDensity provides wayneDensity) {
                     AllAppsScreen(onApp = { UnreadStore.openedApp(context, it); AppLauncher.launch(context, it) })
                 }
@@ -262,6 +294,8 @@ private fun Root(homePresses: Int) {
                     SetupScreen(
                         tiles = tiles,
                         onTiles = { tiles = it; Prefs.saveTiles(context, it) },
+                        favorites = favorites,
+                        onFavorites = { favorites = it; Prefs.saveFavorites(context, it) },
                         unreadApps = unreadApps,
                         onUnreadApps = { unreadApps = it; Prefs.saveUnreadApps(context, it) },
                         place = place,

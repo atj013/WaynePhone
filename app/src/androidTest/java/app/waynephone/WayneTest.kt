@@ -185,7 +185,7 @@ abstract class WayneTest(
         /** Settings on its own on top; Phone and a Messaging folder (Text messages, WhatsApp, All Apps) below. */
         fun testTiles(c: Context) = listOf(
             Defaults.quickSettingsTile(),
-            Tile("phone", "Phone", TileKind.APP, listOf(Defaults.dialer(c)), TileIcon.PHONE, TileColor.GREEN),
+            Tile("phone", "Phone", TileKind.PHONE, listOf(Defaults.dialer(c)), TileIcon.PHONE, TileColor.GREEN),
             Tile("messaging", "Messaging", TileKind.FOLDER, listOf(Defaults.sms(c), Defaults.WHATSAPP, AppLauncher.ALL_APPS), TileIcon.CHAT, TileColor.BLUE),
         )
     }
