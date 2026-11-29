@@ -20,6 +20,8 @@ adb shell settings put system screen_off_timeout 1800000
 adb shell svc power stayon true
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard || true
+# Wayne's phone uses the Back / Home / Recents buttons, not swipe gestures.
+adb shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.threebutton || true
 echo "Screen: $(adb shell wm size | tr -d '\r') $(adb shell wm density | tr -d '\r') font_scale=$FONT_SCALE"
 
 # ---- Screen tests ----
@@ -51,12 +53,13 @@ sleep 2
 adb logcat -c || true
 
 echo "Monkey: $MONKEY_EVENTS events, seed $MONKEY_SEED (re-run with the same seed to replay)."
-# Taps, swipes, Back/Home/volume keys; launching other apps is blocked (-p).
+# Taps, swipes, Back/Home/volume keys; launching other apps is blocked (-p). A crash in some other
+# app (the emulator's own launcher, say) doesn't stop the run; only WayneUI's crashes fail it.
 # Large throttle-free runs can look like an ANR on a slow emulator, so a small delay between events.
 set +e
 adb shell monkey -p "$PKG" -s "$MONKEY_SEED" --throttle 75 \
   --pct-touch 55 --pct-motion 20 --pct-nav 5 --pct-majornav 5 --pct-syskeys 10 --pct-appswitch 5 --pct-anyevent 0 \
-  --kill-process-after-error -v "$MONKEY_EVENTS" > "$OUT/monkey.txt" 2>&1
+  --ignore-crashes --ignore-timeouts -v "$MONKEY_EVENTS" > "$OUT/monkey.txt" 2>&1
 monkey_status=$?
 set -e
 adb logcat -d > "$OUT/logcat-monkey.txt" || true
@@ -68,12 +71,12 @@ if [ "$monkey_status" -ne 0 ] || ! grep -q "Monkey finished" "$OUT/monkey.txt"; 
   echo "::error::Monkey test stopped early (exit $monkey_status). See monkey.txt in the artifact."
   failed=1
 fi
-if grep -qE "// (CRASH|NOT RESPONDING)" "$OUT/monkey.txt"; then
+if grep -qE "// (CRASH|NOT RESPONDING): $PKG( |$)" "$OUT/monkey.txt"; then
   echo "::error::WayneUI crashed or froze during the monkey test:"
-  grep -A 30 -E "// (CRASH|NOT RESPONDING)" "$OUT/monkey.txt" | head -60
+  grep -A 30 -E "// (CRASH|NOT RESPONDING): $PKG" "$OUT/monkey.txt" | head -60
   failed=1
 fi
-if grep -q "Process: $PKG" "$OUT/crashes.txt"; then
+if grep -qE "Process: $PKG(, |$)" "$OUT/crashes.txt"; then
   echo "::error::WayneUI crash in the log:"
   cat "$OUT/crashes.txt" | head -60
   failed=1
