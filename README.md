@@ -23,8 +23,9 @@ Kotlin + Jetpack Compose, minSdk 31. Built from the plumbing of
 
 ## Getting the APK
 
-GitHub Actions builds a release APK on every push to `main`: open the latest run under
-**Actions → Build APK** and download **WayneUI-apk**. Push a tag such as `v1` to also publish it as
+GitHub Actions builds a release APK on every push to `main`. The newest one is always at
+https://github.com/atj013/WayneUI/releases/latest/download/WayneUI.apk (it's also attached to each
+run under **Actions → Build APK** as **WayneUI-apk**). Push a tag such as `v1` to also publish it as
 a GitHub Release.
 
 Every APK must be signed with the same key or Android won't install it over the existing copy.
