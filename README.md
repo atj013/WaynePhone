@@ -38,6 +38,18 @@ The key goes in repo secrets (**Settings → Secrets and variables → Actions**
 Keep a copy of the keystore somewhere safe. If it's lost, the next update means uninstalling,
 which wipes Wayne's tile setup.
 
+## Automated tests
+
+- `./gradlew :app:testDebugUnitTest`: quick logic tests, run before every APK build.
+- **UI tests** (GitHub Actions → **UI tests**, on every push to `main`): on an Android 14 emulator
+  shaped like the A54 (1080x2340, three-button navbar), once at normal size and once with display
+  zoom and font size maxed. Screen tests (`app/src/androidTest`) tap through home, Quick Settings,
+  folders, the clock and timer, Home Screen Configuration, new messages and missed calls (including
+  real notifications and Call back), and check that Back and Home always lead home. Then a monkey test
+  sends 5,000 random taps, swipes and key presses and checks WayneUI never crashes and Home still
+  brings it back. Results (logs, monkey output, a screenshot) are attached to each run. A run takes
+  about 25 minutes and doesn't hold up the APK build.
+
 ## Setting up Wayne's phone
 
 1. Copy the APK to the phone and open it. Allow "Install unknown apps" for the app you opened it from.

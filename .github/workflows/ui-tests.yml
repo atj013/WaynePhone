@@ -4,7 +4,7 @@ name: UI tests
 # (1080x2340). Two passes: normal display, and "Wayne's settings" (display zoom and font size up).
 on:
   push:
-    branches: [main, "claude/**"]
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
