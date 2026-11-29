@@ -25,6 +25,10 @@ data class Unread(
     val missedCall: Boolean,
     /** Opens the chat / call log, as tapping the notification would. */
     val open: PendingIntent?,
+    /** A missed call's own "Call back" button, when the phone app offers one. */
+    val callBack: PendingIntent? = null,
+    /** A missed call's number, when the notification says it (for dialling without [callBack]). */
+    val number: String? = null,
 )
 
 /**
@@ -172,6 +176,11 @@ class UnreadListener : NotificationListenerService() {
             time = n.`when`.takeIf { it > 0 } ?: sbn.postTime,
             missedCall = missed,
             open = n.contentIntent,
+            callBack = if (missed) n.actions?.firstOrNull { a ->
+                val t = a.title?.toString().orEmpty()
+                t.contains("call", true) && !t.contains("message", true) && !t.contains("text", true)
+            }?.actionIntent else null,
+            number = if (missed) callerNumber(extras, text, title) else null,
         )
     }
 
@@ -201,6 +210,14 @@ class UnreadListener : NotificationListenerService() {
         }
         val name = person?.name?.toString() ?: sender
         return selfName != null && name == selfName
+    }
+
+    /** The caller's number: from the notification's person ("tel:…"), or text that is a number. */
+    @Suppress("DEPRECATION")
+    private fun callerNumber(extras: Bundle, vararg texts: String): String? {
+        val people = extras.getParcelableArrayList<android.app.Person>(Notification.EXTRA_PEOPLE_LIST)
+        people?.firstNotNullOfOrNull { it.uri?.takeIf { u -> u.startsWith("tel:") }?.removePrefix("tel:") }?.let { return it }
+        return texts.firstOrNull { it.matches(Regex("""[+()\d\s.-]{7,}""")) }?.trim()
     }
 
     /** "Linda (3 messages)" → "Linda". */

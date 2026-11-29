@@ -42,7 +42,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.content.Intent
+import android.net.Uri
+import app.waynephone.AppLauncher
 import app.waynephone.Defaults
+import app.waynephone.TileColor
+import app.waynephone.data.UnreadStore
 import app.waynephone.TimeText
 import app.waynephone.Tile
 import app.waynephone.data.Event
@@ -258,6 +263,26 @@ fun UnreadRow(now: Long, zone: ZoneId, g: UnreadGroup, onOpen: (Unread) -> Unit,
                 else -> appWord(u.pkg)
             }
             Text(line, color = Palette.Soft, fontSize = 21.sp, lineHeight = 26.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (u.missedCall && (u.callBack != null || u.number != null)) {
+                val context = LocalContext.current
+                val green = Palette.tile(TileColor.GREEN)
+                Row(
+                    Modifier
+                        .padding(top = 8.dp)
+                        .heightIn(min = 56.dp)
+                        .bigTap(RoundedCornerShape(16.dp), green.fill, border = green.border) {
+                            UnreadStore.opened(context, u)
+                            val sent = u.callBack?.let { AppLauncher.send(it) } ?: false
+                            if (!sent) AppLauncher.start(context, Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(u.number.orEmpty()))))
+                        }
+                        .padding(horizontal = 20.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Icon(Icons.Outlined.Call, contentDescription = null, tint = green.ink, modifier = Modifier.size(26.dp))
+                    Text("Call back", color = Palette.Text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                }
+            }
         }
     }
 }

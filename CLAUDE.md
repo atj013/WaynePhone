@@ -12,7 +12,7 @@ calls and texts. The #1 job: he must not miss texts or calls.
 - Always a way home: the navbar Back and Home buttons return to home (no on-screen "Back to home" buttons).
 - Everything Wayne's family might change (tiles, folders, which apps count as "new") is set on
   the phone in Home Screen Configuration (SetupScreen), never hard-coded, since the app is installed as an APK.
-- Not wanted: spoken labels, SOS/safety features, a Call back button.
+- Not wanted: spoken labels, SOS/safety features. (Missed calls do get a Call back button: Adam, 2026-11-28.)
 
 ## Where things live
 - `Tiles.kt` tile model + JSON, `Prefs.kt` on-phone settings, `Defaults.kt` first-run tiles.
