@@ -272,9 +272,17 @@ private fun Root(homePresses: Int) {
                     )
                 }
                 is Screen.ConfirmCall -> CompositionLocalProvider(LocalDensity provides wayneDensity) {
+                    // Phone permission missing (e.g. installed before the Phone page): ask now, then ring.
+                    // If it's refused, Calls.call falls back to the keypad with the number filled in.
+                    val askCall = androidx.activity.compose.rememberLauncherForActivityResult(
+                        androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+                    ) { Calls.call(context, s.number) }
                     ConfirmCallScreen(
                         name = s.name,
-                        onCall = { Calls.call(context, s.number) },
+                        onCall = {
+                            if (Calls.canCall(context)) Calls.call(context, s.number)
+                            else askCall.launch(android.Manifest.permission.CALL_PHONE)
+                        },
                         onCancel = { screen = Screen.Phone },
                     )
                 }
