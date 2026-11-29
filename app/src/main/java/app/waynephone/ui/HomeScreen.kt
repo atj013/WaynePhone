@@ -380,18 +380,22 @@ private fun ComingUp(now: Long, zone: ZoneId, events: List<Event>, onEvent: (Eve
 private fun TileGrid(tiles: List<Tile>, unread: List<Unread>, onTile: (Tile) -> Unit, modifier: Modifier) {
     // Rows of a fixed, generous height sitting at the bottom of the screen (easiest to reach);
     // the space above stays free on a quiet day.
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.Bottom)) {
-        // With an odd number, the top row has the single tile (on the left), so the bottom
-        // rows stay full and Phone and Messaging keep their spots.
-        val rows = if (tiles.size % 2 == 1) listOf(tiles.take(1)) + tiles.drop(1).chunked(2) else tiles.chunked(2)
+    // With an odd number, the top row has the single tile (on the left), so the bottom
+    // rows stay full and Phone and Messaging keep their spots.
+    val rows = if (tiles.size % 2 == 1) listOf(tiles.take(1)) + tiles.drop(1).chunked(2) else tiles.chunked(2)
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth()) {
+    // Every row the same height: 128 dp when there's room, otherwise shared evenly (never under 88).
+    val rowHeight = ((maxHeight - 12.dp * (rows.size - 1).coerceAtLeast(0)) / rows.size.coerceAtLeast(1)).coerceIn(88.dp, 128.dp)
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.Bottom)) {
         rows.forEach { row ->
-            Row(Modifier.fillMaxWidth().height(128.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.fillMaxWidth().height(rowHeight), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 row.forEach { t ->
                     TileButton(t, unread.count { it.pkg in t.packages }, onTile, Modifier.weight(1f))
                 }
                 if (row.size == 1) Spacer(Modifier.weight(1f))
             }
         }
+    }
     }
 }
 
