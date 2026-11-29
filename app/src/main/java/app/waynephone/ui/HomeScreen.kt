@@ -272,6 +272,7 @@ fun UnreadRow(now: Long, zone: ZoneId, g: UnreadGroup, onOpen: (Unread) -> Unit,
                         .heightIn(min = 56.dp)
                         .bigTap(RoundedCornerShape(16.dp), green.fill, border = green.border) {
                             UnreadStore.opened(context, u)
+                            app.waynephone.Prefs.setMissedSeen(context, System.currentTimeMillis())
                             val sent = u.callBack?.let { AppLauncher.send(it) } ?: false
                             if (!sent) AppLauncher.start(context, Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(u.number.orEmpty()))))
                         }

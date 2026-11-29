@@ -112,7 +112,25 @@ private fun Root(homePresses: Int) {
     var unreadApps by remember { mutableStateOf(Prefs.unreadApps(context)) }
     var showCalendar by remember { mutableStateOf(Prefs.showCalendar(context)) }
 
-    val allUnread by UnreadStore.items.collectAsState()
+    val notified by UnreadStore.items.collectAsState()
+    // Missed calls straight from the call log too, in case the phone app's notification is missed.
+    var missedSeen by remember { mutableStateOf(Prefs.missedSeen(context)) }
+    var callLogChanges by remember { mutableIntStateOf(0) }
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        val observer = object : android.database.ContentObserver(android.os.Handler(android.os.Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) { callLogChanges++ }
+        }
+        runCatching { context.contentResolver.registerContentObserver(android.provider.CallLog.Calls.CONTENT_URI, true, observer) }
+        onDispose { context.contentResolver.unregisterContentObserver(observer) }
+    }
+    var loggedMissed by remember { mutableStateOf(emptyList<app.waynephone.data.Unread>()) }
+    val markMissedSeen = {
+        val t = System.currentTimeMillis()
+        missedSeen = t
+        Prefs.setMissedSeen(context, t)
+        loggedMissed = emptyList()
+    }
+    val allUnread = remember(notified, loggedMissed) { Calls.mergeMissed(notified, loggedMissed) }
     var maxAgeHours by remember { mutableStateOf(Prefs.maxAgeHours(context)) }
     val unread = remember(allUnread, unreadApps, maxAgeHours, now / MINUTE) {
         val oldest = if (maxAgeHours > 0) now - maxAgeHours * 60 * MINUTE else 0L
@@ -122,6 +140,9 @@ private fun Root(homePresses: Int) {
     // Calendar: on every return to home and every 5 minutes.
     var resumes by remember { mutableIntStateOf(0) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { resumes++ }
+    LaunchedEffect(resumes, now, callLogChanges, missedSeen) {
+        loggedMissed = withContext(Dispatchers.IO) { Calls.newMissed(context, maxOf(missedSeen, Prefs.missedSeen(context)), Defaults.dialer(context)) }
+    }
     // Leaving for another app: next time, start from home (not a folder).
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { if (screen != Screen.Setup && screen != Screen.Help) screen = Screen.Home }
     var events by remember { mutableStateOf<List<Event>>(emptyList()) }
@@ -202,6 +223,7 @@ private fun Root(homePresses: Int) {
     }
 
     val open: (Unread) -> Unit = { u ->
+        if (u.missedCall) markMissedSeen()
         UnreadStore.opened(context, u)
         val sent = u.open?.let { AppLauncher.send(it) } ?: false
         if (!sent) AppLauncher.launch(context, u.pkg)
@@ -232,7 +254,7 @@ private fun Root(homePresses: Int) {
                             when {
                                 t.kind == TileKind.FOLDER -> screen = Screen.Folder(t.id)
                                 t.kind == TileKind.SETTINGS -> screen = Screen.Help
-                                t.kind == TileKind.PHONE -> screen = Screen.Phone
+                                t.kind == TileKind.PHONE -> { markMissedSeen(); screen = Screen.Phone }
                                 t.packages.firstOrNull() == AppLauncher.ALL_APPS -> screen = Screen.AllApps
                                 t.packages.isNotEmpty() -> {
                                     UnreadStore.openedApp(context, t.packages.first())

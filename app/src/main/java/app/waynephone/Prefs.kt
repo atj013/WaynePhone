@@ -34,6 +34,12 @@ object Prefs {
         p(c).edit().putString("favorites", app.waynephone.data.Calls.encode(favs)).apply()
     }
 
+    /** Missed calls up to this time (ms) have been seen on home or the Phone page. */
+    fun missedSeen(c: Context): Long = p(c).getLong("missedSeen", 0L)
+    fun setMissedSeen(c: Context, at: Long) {
+        p(c).edit().putLong("missedSeen", at).apply()
+    }
+
     /** Apps whose notifications show as "new" on the home screen. */
     fun unreadApps(c: Context): Set<String> =
         p(c).getStringSet("unreadApps", null)?.toSet() ?: Defaults.unreadApps(c).also { saveUnreadApps(c, it) }

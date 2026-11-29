@@ -3,6 +3,7 @@ package app.waynephone
 import android.provider.CallLog
 import app.waynephone.data.Calls
 import app.waynephone.data.Favorite
+import app.waynephone.data.Unread
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.LocalDateTime
@@ -34,5 +35,15 @@ class PhonePageTest {
         assertEquals("Called you, yesterday", Calls.describe(CallLog.Calls.INCOMING_TYPE, at(28, 9), now, zone))
         assertEquals("You called, Tuesday", Calls.describe(CallLog.Calls.OUTGOING_TYPE, at(24, 9), now, zone))
         assertEquals("You called, Nov 2", Calls.describe(CallLog.Calls.OUTGOING_TYPE, at(2, 9), now, zone))
+    }
+
+    @Test fun callLogMissedCallsFillInWhatNotificationsMissed() {
+        val note = Unread("n", "dialer", "Linda", "", 5, missedCall = true, open = null, number = "+1 (410) 555-0101")
+        val msg = Unread("m", "sms", "Jen", "hi", 4, missedCall = false, open = null)
+        val log = listOf(
+            Unread("calllog|1", "dialer", "Linda Smith", "", 5, missedCall = true, open = null, number = "4105550101"),
+            Unread("calllog|2", "dialer", "Jen", "", 3, missedCall = true, open = null, number = "4105550202"),
+        )
+        assertEquals(listOf("n", "m", "calllog|2"), Calls.mergeMissed(listOf(note, msg), log).map { it.key })
     }
 }

@@ -71,6 +71,45 @@ object Calls {
         return out
     }
 
+    /**
+     * Missed calls the phone still marks as new (not yet seen in the call log), after [since].
+     * Backs up the notification listener, which doesn't see every phone app's missed-call
+     * notification (Samsung's can arrive as a bare group summary, or from another package).
+     */
+    fun newMissed(c: Context, since: Long, dialerPkg: String): List<Unread> {
+        if (!canReadLog(c)) return emptyList()
+        val out = mutableListOf<Unread>()
+        runCatching {
+            c.contentResolver.query(
+                CallLog.Calls.CONTENT_URI,
+                arrayOf(CallLog.Calls._ID, CallLog.Calls.CACHED_NAME, CallLog.Calls.NUMBER, CallLog.Calls.DATE),
+                "${CallLog.Calls.TYPE} = ? AND ${CallLog.Calls.NEW} = 1 AND ${CallLog.Calls.DATE} > ?",
+                arrayOf(CallLog.Calls.MISSED_TYPE.toString(), since.toString()),
+                CallLog.Calls.DATE + " DESC",
+            )?.use { cur ->
+                while (cur.moveToNext() && out.size < 20) {
+                    val number = cur.getString(2).orEmpty()
+                    val name = cur.getString(1)?.takeIf { it.isNotBlank() }
+                        ?: PhoneNumberUtils.formatNumber(number, Locale.getDefault().country)?.takeIf { it.isNotBlank() }
+                        ?: number.ifBlank { "Unknown caller" }
+                    out += Unread("calllog|" + cur.getLong(0), dialerPkg, name, "", cur.getLong(3), missedCall = true, open = null, number = number.ifBlank { null })
+                }
+            }
+        }
+        return out
+    }
+
+    /** Adds call-log missed calls that no missed-call notification already shows. */
+    fun mergeMissed(fromNotifications: List<Unread>, fromLog: List<Unread>): List<Unread> {
+        val shown = fromNotifications.filter { it.missedCall }
+        val names = shown.map { it.from.lowercase() }.toSet()
+        val numbers = shown.mapNotNull { it.number?.filter(Char::isDigit)?.takeLast(10) }.toSet()
+        val extra = fromLog.filter { u ->
+            u.from.lowercase() !in names && (u.number?.filter(Char::isDigit)?.takeLast(10) ?: "") !in numbers
+        }
+        return (fromNotifications + extra).sortedByDescending { it.time }
+    }
+
     /** "Missed call, 10:42 AM", "Called you, yesterday", "You called, Tuesday". */
     fun describe(type: Int, time: Long, now: Long, zone: ZoneId): String {
         val what = when (type) {
