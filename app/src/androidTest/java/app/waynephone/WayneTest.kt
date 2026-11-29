@@ -1,0 +1,182 @@
+package app.waynephone
+
+import android.app.Activity
+import android.app.Instrumentation
+import android.content.Context
+import android.media.AudioManager
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.test.espresso.intent.Intents.intending
+import androidx.test.espresso.intent.matcher.IntentMatchers.isInternal
+import androidx.test.espresso.intent.rule.IntentsRule
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.UiDevice
+import app.waynephone.data.Unread
+import app.waynephone.data.UnreadStore
+import org.hamcrest.Matchers.not
+import org.junit.After
+import org.junit.Before
+import org.junit.Rule
+import org.junit.rules.ExternalResource
+import org.junit.rules.RuleChain
+import java.io.FileInputStream
+import java.time.ZoneId
+
+/**
+ * Shared setup for the screen tests. Each test starts like a freshly set-up phone: WayneUI is the
+ * Home app, three tiles (Settings, Phone, a Messaging folder), no settings alerts, no calendar and
+ * nothing new. Other apps that a tap would open are stubbed out (the intent is recorded instead), so
+ * a test can check what Wayne's tap asked for without leaving WayneUI.
+ */
+abstract class WayneTest(
+    /** Turn on WayneUI's notification access, so real notifications reach home. */
+    private val listener: Boolean = false,
+) {
+    protected val instrumentation: Instrumentation = InstrumentationRegistry.getInstrumentation()
+    protected val ctx: Context = instrumentation.targetContext
+    protected val device: UiDevice = UiDevice.getInstance(instrumentation)
+
+    /** Extra on-phone settings to save before WayneUI starts. */
+    protected open fun configure(c: Context) {}
+
+    private val freshPhone = object : ExternalResource() {
+        override fun before() {
+            shell("input keyevent KEYCODE_WAKEUP")
+            shell("wm dismiss-keyguard")
+            shell("cmd package set-home-activity ${ctx.packageName}/.MainActivity")
+            shell("cmd notification ${if (listener) "allow" else "disallow"}_listener ${ctx.packageName}/${ctx.packageName}.data.UnreadListener")
+            ctx.getSharedPreferences("wayne", Context.MODE_PRIVATE).edit().clear().commit()
+            ctx.getSharedPreferences("wayne_kept", Context.MODE_PRIVATE).edit().clear().commit()
+            Prefs.saveTiles(ctx, testTiles(ctx))
+            ctx.getSharedPreferences("wayne", Context.MODE_PRIVATE).edit().putBoolean("qsTileAdded", true).commit()
+            Prefs.setWatch(ctx, emptySet())
+            Prefs.setShowCalendar(ctx, false)
+            configure(ctx)
+            instrumentation.runOnMainSync { UnreadStore.set(ctx, emptyList()) }
+            normalRinger()
+        }
+    }
+
+    val compose = createAndroidComposeRule<MainActivity>()
+
+    @get:Rule
+    val rules: RuleChain = RuleChain.outerRule(freshPhone).around(IntentsRule()).around(compose)
+
+    @Before
+    fun stubOtherApps() {
+        // Anything that would open another app (dialer, clock, Settings panels) is answered
+        // straight away instead, and recorded for intended(...) checks.
+        intending(not(isInternal())).respondWith(Instrumentation.ActivityResult(Activity.RESULT_OK, null))
+    }
+
+    @After
+    fun restoreRinger() = normalRinger()
+
+    // ---- Helpers ----
+
+    protected fun shell(cmd: String): String {
+        val pfd = instrumentation.uiAutomation.executeShellCommand(cmd)
+        return FileInputStream(pfd.fileDescriptor).use { it.readBytes().decodeToString() }.also { pfd.close() }
+    }
+
+    protected fun normalRinger() {
+        runCatching { ctx.getSystemService(AudioManager::class.java).ringerMode = AudioManager.RINGER_MODE_NORMAL }
+    }
+
+    protected val zone: ZoneId get() = ZoneId.systemDefault()
+    protected val todayText: String get() = TimeText.date(System.currentTimeMillis(), zone)
+
+    protected fun exists(m: SemanticsMatcher) = compose.onAllNodes(m).fetchSemanticsNodes().isNotEmpty()
+    protected fun exists(text: String) = exists(hasText(text))
+
+    /** Waits for [text] to be on screen. */
+    protected fun see(text: String, timeoutMs: Long = 5_000) = see(hasText(text), timeoutMs, text)
+
+    protected fun see(m: SemanticsMatcher, timeoutMs: Long = 5_000, what: String = m.description) {
+        try {
+            compose.waitUntil(timeoutMs) { exists(m) }
+        } catch (e: Throwable) {
+            throw AssertionError("Expected to see \"$what\" on screen", e)
+        }
+    }
+
+    /** Waits for [text] to leave the screen. */
+    protected fun gone(text: String, timeoutMs: Long = 5_000) {
+        try {
+            compose.waitUntil(timeoutMs) { !exists(text) }
+        } catch (e: Throwable) {
+            throw AssertionError("Expected \"$text\" to go away", e)
+        }
+    }
+
+    /** Taps the button showing [text] (scrolling to it first where the page scrolls). */
+    protected fun tap(text: String, index: Int = 0) = tap(hasText(text) and hasClickAction(), index, text)
+
+    protected fun tap(m: SemanticsMatcher, index: Int = 0, what: String = m.description) {
+        see(m, what = what)
+        val node = compose.onAllNodes(m)[index]
+        scrollIfNeeded(node)
+        node.performClick()
+        compose.waitForIdle()
+    }
+
+    private fun scrollIfNeeded(node: SemanticsNodeInteraction) {
+        runCatching { node.performScrollTo() }
+    }
+
+    /** The navbar Back button, as Wayne would press it. */
+    protected fun pressBack() {
+        device.pressBack()
+        compose.waitForIdle()
+    }
+
+    /** The navbar Home button. */
+    protected fun pressHome() {
+        device.pressHome()
+        compose.waitForIdle()
+    }
+
+    /** Home is showing: the date, the tiles. */
+    protected fun assertHome(timeoutMs: Long = 8_000) {
+        see(todayText, timeoutMs)
+        see(hasText("Settings") and hasClickAction(), timeoutMs, "the Settings tile")
+        see(hasText("Messaging") and hasClickAction(), timeoutMs, "the Messaging tile")
+    }
+
+    /** The time on home, which opens the alarms and timer page. */
+    protected fun tapClock() = tap(hasText(TimeText.amPm(System.currentTimeMillis(), zone)) and hasClickAction(), what = "the clock")
+
+    /** The date on home, [times] quick taps (7 open Home Screen Configuration). */
+    protected fun tapDate(times: Int) {
+        repeat(times) {
+            compose.onAllNodes(hasText(todayText) and hasClickAction())[0].performClick()
+        }
+        compose.waitForIdle()
+    }
+
+    /** Shows [items] on home as if their notifications had arrived. */
+    protected fun arrive(vararg items: Unread) {
+        instrumentation.runOnMainSync { UnreadStore.set(ctx, items.toList()) }
+        compose.waitForIdle()
+    }
+
+    protected fun message(from: String, text: String, minutesAgo: Long = 5, pkg: String = Defaults.WHATSAPP, key: String = "$pkg|$from|$text") =
+        Unread(key, pkg, from, text, System.currentTimeMillis() - minutesAgo * 60_000, missedCall = false, open = null)
+
+    protected fun missedCall(from: String, number: String?, minutesAgo: Long = 3) =
+        Unread("call|$from|$minutesAgo", Defaults.dialer(ctx), from, "", System.currentTimeMillis() - minutesAgo * 60_000, missedCall = true, open = null, number = number)
+
+    companion object {
+        /** Settings on its own on top; Phone and a Messaging folder (Text messages, WhatsApp) below. */
+        fun testTiles(c: Context) = listOf(
+            Defaults.quickSettingsTile(),
+            Tile("phone", "Phone", TileKind.APP, listOf(Defaults.dialer(c)), TileIcon.PHONE, TileColor.GREEN),
+            Tile("messaging", "Messaging", TileKind.FOLDER, listOf(Defaults.sms(c), Defaults.WHATSAPP), TileIcon.CHAT, TileColor.BLUE),
+        )
+    }
+}

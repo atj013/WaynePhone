@@ -1,0 +1,96 @@
+name: UI tests
+
+# Screen tests and a monkey stress test on an Android 14 emulator shaped like Wayne's Galaxy A54
+# (1080x2340). Two passes: normal display, and "Wayne's settings" (display zoom and font size up).
+on:
+  push:
+    branches: [main, "claude/**"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ui-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  emulator:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: A54 normal display
+            density: 450
+            font_scale: "1.0"
+          - name: A54 zoom and font maxed
+            density: 540
+            font_scale: "2.0"
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v5
+
+      # Hardware acceleration for the emulator.
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Build app and tests
+        run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
+
+      - name: Cache emulator
+        uses: actions/cache@v4
+        id: avd-cache
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-34-google_apis-x86_64-v1
+
+      - name: Create emulator snapshot
+        if: steps.avd-cache.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: echo "Snapshot ready."
+
+      - name: Screen tests and monkey test
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          DENSITY: ${{ matrix.density }}
+          FONT_SCALE: ${{ matrix.font_scale }}
+          MONKEY_EVENTS: 5000
+          MONKEY_SEED: ${{ github.run_number }}
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          force-avd-creation: false
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: bash .github/scripts/ui-tests.sh
+
+      - name: Save results
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: ui-test-results (${{ matrix.name }})
+          path: |
+            ui-test-results/
+            app/build/reports/androidTests/
+            app/build/outputs/androidTest-results/
+          if-no-files-found: ignore

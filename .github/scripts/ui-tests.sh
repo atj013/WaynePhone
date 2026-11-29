@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+# Runs inside the emulator (see .github/workflows/ui-tests.yml).
+#   1. Make the emulator look like Wayne's Galaxy A54: 1080x2340, with the given density and font size.
+#   2. Screen tests (app/src/androidTest): tap through every screen and check for crashes or getting stuck.
+#   3. Monkey test: thousands of random taps, swipes and Back/Home presses, then check WayneUI is
+#      still alive and comes back on Home.
+# Env: DENSITY, FONT_SCALE, MONKEY_EVENTS, MONKEY_SEED.
+set -euo pipefail
+PKG=app.waynephone
+OUT=ui-test-results
+mkdir -p "$OUT"
+
+adb shell wm size 1080x2340
+adb shell wm density "$DENSITY"
+adb shell settings put system font_scale "$FONT_SCALE"
+adb shell settings put global window_animation_scale 0
+adb shell settings put global transition_animation_scale 0
+adb shell settings put global animator_duration_scale 0
+adb shell settings put system screen_off_timeout 1800000
+adb shell svc power stayon true
+adb shell input keyevent KEYCODE_WAKEUP
+adb shell wm dismiss-keyguard || true
+echo "Screen: $(adb shell wm size | tr -d '\r') $(adb shell wm density | tr -d '\r') font_scale=$FONT_SCALE"
+
+# ---- Screen tests ----
+adb logcat -c || true
+status=0
+./gradlew :app:connectedDebugAndroidTest --stacktrace || status=$?
+adb logcat -d > "$OUT/logcat-screen-tests.txt" || true
+if [ "$status" -ne 0 ]; then
+  echo "::error::Screen tests failed (see the test report artifact)."
+  exit "$status"
+fi
+
+# ---- Monkey test ----
+./gradlew :app:installDebug
+adb shell cmd package set-home-activity "$PKG/.MainActivity"
+adb shell cmd notification allow_listener "$PKG/$PKG.data.UnreadListener" || true
+adb shell input keyevent KEYCODE_HOME
+sleep 2
+adb logcat -c || true
+
+echo "Monkey: $MONKEY_EVENTS events, seed $MONKEY_SEED (re-run with the same seed to replay)."
+# Taps, swipes, Back/Home/volume keys; launching other apps is blocked (-p).
+# Large throttle-free runs can look like an ANR on a slow emulator, so a small delay between events.
+set +e
+adb shell monkey -p "$PKG" -s "$MONKEY_SEED" --throttle 75 \
+  --pct-touch 55 --pct-motion 20 --pct-nav 5 --pct-majornav 5 --pct-syskeys 10 --pct-appswitch 5 --pct-anyevent 0 \
+  --kill-process-after-error -v "$MONKEY_EVENTS" > "$OUT/monkey.txt" 2>&1
+monkey_status=$?
+set -e
+adb logcat -d > "$OUT/logcat-monkey.txt" || true
+adb logcat -d -b crash > "$OUT/crashes.txt" || true
+tail -n 20 "$OUT/monkey.txt"
+
+failed=0
+if [ "$monkey_status" -ne 0 ] || ! grep -q "Monkey finished" "$OUT/monkey.txt"; then
+  echo "::error::Monkey test stopped early (exit $monkey_status). See monkey.txt in the artifact."
+  failed=1
+fi
+if grep -qE "// (CRASH|NOT RESPONDING)" "$OUT/monkey.txt"; then
+  echo "::error::WayneUI crashed or froze during the monkey test:"
+  grep -A 30 -E "// (CRASH|NOT RESPONDING)" "$OUT/monkey.txt" | head -60
+  failed=1
+fi
+if grep -q "Process: $PKG" "$OUT/crashes.txt"; then
+  echo "::error::WayneUI crash in the log:"
+  cat "$OUT/crashes.txt" | head -60
+  failed=1
+fi
+
+# Not stuck: Home brings WayneUI back to the front.
+adb shell input keyevent KEYCODE_HOME
+sleep 3
+front=$(adb shell dumpsys activity activities | grep -E "topResumedActivity|mResumedActivity" | head -1 | tr -d "\r" || true)
+echo "In front after Home: $front"
+if [[ "$front" != *"$PKG/.MainActivity"* ]]; then
+  echo "::error::After the monkey test, Home didn't bring WayneUI back (in front: $front)."
+  failed=1
+fi
+adb shell screencap -p /sdcard/after-monkey.png && adb pull /sdcard/after-monkey.png "$OUT/after-monkey.png" || true
+exit "$failed"

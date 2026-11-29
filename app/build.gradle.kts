@@ -31,6 +31,12 @@ android {
         // Each GitHub build gets a higher number, so a new APK installs over the old one.
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
         versionName = "0.1.${System.getenv("GITHUB_RUN_NUMBER") ?: "0"}"
+        // Screen tests (app/src/androidTest), run on an emulator by .github/workflows/ui-tests.yml.
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    testOptions {
+        animationsDisabled = true
     }
 
     signingConfigs {
@@ -86,4 +92,14 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     // The real org.json, so unit tests can run the tile save/load code off the phone.
     testImplementation("org.json:json:20240303")
+
+    // Screen tests on an emulator: tap through every screen, check nothing crashes or gets stuck.
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test:rules:1.6.1")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("androidx.test.espresso:espresso-intents:3.6.1")
+    androidTestImplementation("androidx.test.uiautomator:uiautomator:2.3.0")
 }

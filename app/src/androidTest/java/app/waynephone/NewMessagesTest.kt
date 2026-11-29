@@ -1,0 +1,139 @@
+package app.waynephone
+
+import android.content.Intent
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.test.espresso.intent.Intents.intended
+import androidx.test.espresso.intent.matcher.IntentMatchers.hasAction
+import androidx.test.espresso.intent.matcher.IntentMatchers.hasData
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.hamcrest.Matchers.allOf
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** New messages and missed calls on home: the #1 job, so Wayne never misses one. */
+@RunWith(AndroidJUnit4::class)
+class NewMessagesTest : WayneTest() {
+
+    @Test
+    fun oneMessageShowsOnHomeWithABadge() {
+        arrive(message("Linda", "Dinner at 6?"))
+        see("1 NEW")
+        see("Linda")
+        see("Dinner at 6?")
+        gone("No new messages or calls")
+        // The Messaging folder holds WhatsApp, so its tile shows the count.
+        see(hasText("Messaging") and hasText("1") and hasClickAction(), what = "a 1 badge on Messaging")
+    }
+
+    @Test
+    fun tappingAMessageDoesNotCrashOrLeaveHomeStuck() {
+        arrive(message("Linda", "Dinner at 6?"))
+        // WhatsApp isn't installed here, so this shows "Couldn't open that" and stays on home.
+        tap("Linda")
+        assertHome()
+        see("Linda")
+    }
+
+    @Test
+    fun severalMessagesFromOnePersonAreOneRow() {
+        arrive(
+            message("Linda", "Are you up?", minutesAgo = 30),
+            message("Linda", "Call me when you can", minutesAgo = 20),
+            message("Linda", "Dinner at 6?", minutesAgo = 10),
+        )
+        see("3 NEW")
+        see("Dinner at 6?")
+        assertTrue("older lines are folded into the newest", !exists("Are you up?"))
+        assertTrue("one row for Linda", compose.onAllNodes(hasText("Linda")).fetchSemanticsNodes().size == 1)
+    }
+
+    @Test
+    fun moreThanTwoPeopleGetSeeAll() {
+        arrive(
+            message("Linda", "Dinner at 6?", minutesAgo = 1),
+            message("Bob", "Happy birthday!", minutesAgo = 2),
+            message("Carol", "Photos from Sunday", minutesAgo = 3),
+            message("Carol", "And one more", minutesAgo = 4),
+        )
+        see("4 NEW")
+        see("Linda")
+        see("Bob")
+        // Only the two newest people fit on home.
+        assertTrue(!exists("Carol"))
+        tap("See all recent messages")
+        see("4 new")
+        see("Tap one to open it.")
+        see("Linda")
+        see("Bob")
+        see("Carol")
+        tap("Carol")
+        pressBack()
+        assertHome()
+    }
+
+    @Test
+    fun missedCallHasCallBack() {
+        arrive(missedCall("Linda", number = "5551234567"))
+        see("Linda")
+        see("Missed call")
+        tap("Call back")
+        intended(allOf(hasAction(Intent.ACTION_DIAL), hasData("tel:5551234567")))
+    }
+
+    @Test
+    fun missedCallWithoutANumberHasNoCallBack() {
+        arrive(missedCall("Unknown caller", number = null))
+        see("Missed call")
+        assertTrue(!exists("Call back"))
+    }
+
+    @Test
+    fun twoMissedCallsFromOnePerson() {
+        arrive(missedCall("Linda", "5551234567", minutesAgo = 10), missedCall("Linda", "5551234567", minutesAgo = 2))
+        see("2 missed calls")
+    }
+
+    @Test
+    fun messagesAndCallsTogether() {
+        arrive(message("Linda", "Dinner at 6?"), missedCall("Bob", "5559876543", minutesAgo = 1))
+        see("2 NEW")
+        see("Bob")
+        see("Linda")
+        see("Call back")
+    }
+
+    @Test
+    fun oldMessagesAreHidden() {
+        // Older than a day (the default in Home Screen Configuration).
+        arrive(message("Linda", "Last week's news", minutesAgo = 26 * 60))
+        see("No new messages or calls")
+        assertTrue(!exists("Linda"))
+    }
+
+    @Test
+    fun messagesFromUnchosenAppsAreHidden() {
+        arrive(message("Shop", "50% off!", pkg = "com.example.shop"))
+        see("No new messages or calls")
+        assertTrue(!exists("Shop"))
+    }
+
+    @Test
+    fun folderSaysWhatIsNew() {
+        arrive(message("Linda", "Dinner at 6?", minutesAgo = 1), message("Bob", "Hi", minutesAgo = 2))
+        tap("Messaging")
+        see("2 new from Linda and Bob")
+        pressBack()
+        assertHome()
+    }
+
+    @Test
+    fun messagesGoAwayWhenRead() {
+        arrive(message("Linda", "Dinner at 6?"))
+        see("Linda")
+        arrive()
+        see("No new messages or calls")
+        gone("Linda")
+    }
+}
