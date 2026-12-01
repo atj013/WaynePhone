@@ -100,12 +100,14 @@ fun HomeScreen(
             .systemBarsPadding()
             .padding(horizontal = 20.dp, vertical = 18.dp),
     ) {
-    // How many people fit on home while the tiles keep at least ~80 dp rows: a rough budget
-    // (clock, card header and "See all", next event, alert, two tile rows), ~88 dp per person.
+    // How many people fit on home while the tiles keep at least ~76 dp rows. Rough sizes measured
+    // on an A54-shaped emulator: clock 112, card header + "See all" 90, a person 74, the next
+    // event 74 (98 when its title wraps). With 3+ people new, the event title stays on one line.
     val hasEvent = !events.isNullOrEmpty()
-    val budget = maxHeight - 120.dp - 104.dp - 80.dp * 2 - 12.dp - 14.dp * 3 -
-        (if (hasEvent) 110.dp else 0.dp) - (if (alerts.isNotEmpty()) 84.dp else 0.dp)
-    val maxRows = (budget / 88.dp).toInt().coerceIn(1, MAX_UNREAD)
+    val eventLines = if (groups.size > 2) 1 else 2
+    val budget = maxHeight - 112.dp - 90.dp - 76.dp * 2 - 12.dp - 14.dp * 3 -
+        (if (hasEvent) (if (eventLines == 1) 74.dp else 98.dp) else 0.dp) - (if (alerts.isNotEmpty()) 70.dp else 0.dp)
+    val maxRows = (budget / 74.dp).toInt().coerceIn(1, MAX_UNREAD)
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Clock(now, zone, weather, onClockTap, onWeatherTap, onDateTap)
         if (alerts.isNotEmpty()) SettingsAlert(alerts, onAlertTap)
@@ -117,7 +119,7 @@ fun HomeScreen(
             // As many people as fit (see maxRows), then "See all".
             NewCard(now, zone, groups, unread.size, maxRows, onUnread, onSeeAll)
             // The next event always keeps its spot; the tiles get shorter instead.
-            if (!events.isNullOrEmpty()) NextEvent(now, zone, events.first(), onEvent)
+            if (!events.isNullOrEmpty()) NextEvent(now, zone, events.first(), onEvent, eventLines)
         }
         TileGrid(tiles, unread, onTile, Modifier.weight(1f))
     }
@@ -385,7 +387,7 @@ private fun SettingsAlert(alerts: List<String>, onTap: () -> Unit) {
 }
 
 @Composable
-private fun NextEvent(now: Long, zone: ZoneId, e: Event, onEvent: (Event) -> Unit) {
+private fun NextEvent(now: Long, zone: ZoneId, e: Event, onEvent: (Event) -> Unit, maxLines: Int = 2) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -397,7 +399,7 @@ private fun NextEvent(now: Long, zone: ZoneId, e: Event, onEvent: (Event) -> Uni
         Icon(Icons.Outlined.CalendarMonth, contentDescription = null, tint = Palette.Blue, modifier = Modifier.size(32.dp))
         Column {
             Text(TimeText.event(e.begin, e.allDay, now, zone), color = Palette.Blue, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-            Text(e.title, color = Palette.Text, fontSize = 23.sp, lineHeight = 27.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(e.title, color = Palette.Text, fontSize = 23.sp, lineHeight = 27.sp, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
         }
     }
 }
