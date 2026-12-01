@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
@@ -102,13 +103,13 @@ fun HomeScreen(
     ) {
     // How many people fit on home while the tiles keep at least ~76 dp rows. Rough sizes measured
     // on an A54-shaped emulator: clock 112, card header + "See all" 90, a person 74, the next
-    // event 74 (98 when its title wraps). With 3+ people new, the event title stays on one line.
+    // event 98, or 50 squeezed to one line, which it is with 3+ people new.
     val hasEvent = !events.isNullOrEmpty()
     val eventLines = if (groups.size > 2) 1 else 2
-    val budget = maxHeight - 112.dp - 90.dp - 76.dp * 2 - 12.dp - 14.dp * 3 -
-        (if (hasEvent) (if (eventLines == 1) 74.dp else 98.dp) else 0.dp) - (if (alerts.isNotEmpty()) 70.dp else 0.dp)
+    val budget = maxHeight - 112.dp - 90.dp - 76.dp * 2 - 12.dp - 12.dp * 3 -
+        (if (hasEvent) (if (eventLines == 1) 50.dp else 98.dp) else 0.dp) - (if (alerts.isNotEmpty()) 70.dp else 0.dp)
     val maxRows = (budget / 74.dp).toInt().coerceIn(1, MAX_UNREAD)
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Clock(now, zone, weather, onClockTap, onWeatherTap, onDateTap)
         if (alerts.isNotEmpty()) SettingsAlert(alerts, onAlertTap)
         if (groups.isEmpty()) {
@@ -119,7 +120,7 @@ fun HomeScreen(
             // As many people as fit (see maxRows), then "See all".
             NewCard(now, zone, groups, unread.size, maxRows, onUnread, onSeeAll)
             // The next event always keeps its spot; the tiles get shorter instead.
-            if (!events.isNullOrEmpty()) NextEvent(now, zone, events.first(), onEvent, eventLines)
+            if (!events.isNullOrEmpty()) NextEvent(now, zone, events.first(), onEvent, compact = eventLines == 1)
         }
         TileGrid(tiles, unread, onTile, Modifier.weight(1f))
     }
@@ -387,19 +388,30 @@ private fun SettingsAlert(alerts: List<String>, onTap: () -> Unit) {
 }
 
 @Composable
-private fun NextEvent(now: Long, zone: ZoneId, e: Event, onEvent: (Event) -> Unit, maxLines: Int = 2) {
+private fun NextEvent(now: Long, zone: ZoneId, e: Event, onEvent: (Event) -> Unit, compact: Boolean = false) {
+    val whenText = TimeText.event(e.begin, e.allDay, now, zone)
     Row(
         Modifier
             .fillMaxWidth()
             .background(Palette.Card, Round22)
-            .padding(horizontal = 18.dp, vertical = 14.dp),
+            .padding(horizontal = 18.dp, vertical = if (compact) 10.dp else 14.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 12.dp else 14.dp),
     ) {
-        Icon(Icons.Outlined.CalendarMonth, contentDescription = null, tint = Palette.Blue, modifier = Modifier.size(32.dp))
-        Column {
-            Text(TimeText.event(e.begin, e.allDay, now, zone), color = Palette.Blue, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-            Text(e.title, color = Palette.Text, fontSize = 23.sp, lineHeight = 27.sp, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
+        Icon(Icons.Outlined.CalendarMonth, contentDescription = null, tint = Palette.Blue, modifier = Modifier.size(if (compact) 28.dp else 32.dp))
+        if (compact) {
+            // Busy home: when and what on one line, so the tiles below keep their size.
+            Text(
+                androidx.compose.ui.text.buildAnnotatedString {
+                    withStyle(androidx.compose.ui.text.SpanStyle(color = Palette.Blue, fontWeight = FontWeight.Bold)) { append(whenText) }
+                    append("  ")
+                    append(e.title)
+                },
+                color = Palette.Text, fontSize = 21.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        } else Column {
+            Text(whenText, color = Palette.Blue, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+            Text(e.title, color = Palette.Text, fontSize = 23.sp, lineHeight = 27.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }
