@@ -253,40 +253,30 @@ fun UnreadRow(now: Long, zone: ZoneId, g: UnreadGroup, onOpen: (Unread) -> Unit,
             else -> appWord(u.pkg)
         }
         val canCall = u.missedCall && (u.callBack != null || u.number != null)
-        // On home, a missed call puts an icon-only Call button at the right edge in place of the
-        // time, so the row is no taller than a message row.
+        // On home, a missed call puts an icon-only Call button at the right edge.
         val callAtRight = flat && canCall
         val ago = TimeText.ago(now, u.time, zone)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        // The name gets the whole width (up to 2 lines) and the time sits on its own line below,
+        // so numbers and full names aren't cut off by the time.
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    u.from, color = Palette.Text, fontSize = 24.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+                )
+                if (g.count > 1) {
                     Text(
-                        u.from, color = Palette.Text, fontSize = 24.sp, fontWeight = FontWeight.Bold,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+                        g.count.toString(), color = Palette.OnAccent, fontSize = 17.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .padding(start = 8.dp)
+                            .background(Palette.Accent, RoundedCornerShape(12.dp))
+                            .padding(horizontal = 9.dp, vertical = 1.dp),
                     )
-                    if (g.count > 1) {
-                        Text(
-                            g.count.toString(), color = Palette.OnAccent, fontSize = 17.sp, fontWeight = FontWeight.Bold,
-                            modifier = Modifier
-                                .padding(start = 8.dp)
-                                .background(Palette.Accent, RoundedCornerShape(12.dp))
-                                .padding(horizontal = 9.dp, vertical = 1.dp),
-                        )
-                    }
-                }
-                if (!callAtRight) Text(ago, color = Palette.Muted, fontSize = 17.sp, maxLines = 1, modifier = Modifier.padding(start = 8.dp))
-            }
-            when {
-                // No time here: beside the Call button it only fits cut off.
-                callAtRight ->
-                    Text(line, color = Palette.Soft, fontSize = 21.sp, lineHeight = 26.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                flat ->
-                    Text(line, color = Palette.Soft, fontSize = 21.sp, lineHeight = 26.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                else -> {
-                    Text(line, color = Palette.Soft, fontSize = 21.sp, lineHeight = 26.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    if (canCall) Box(Modifier.padding(top = 8.dp)) { CallBack(u, "Call back") }
                 }
             }
+            Text(line, color = Palette.Soft, fontSize = 21.sp, lineHeight = 26.sp, maxLines = if (flat) 1 else 2, overflow = TextOverflow.Ellipsis)
+            Text(ago, color = Palette.Muted, fontSize = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (!flat && canCall) Box(Modifier.padding(top = 8.dp)) { CallBack(u, "Call back") }
         }
         if (callAtRight) Box(Modifier.align(Alignment.CenterVertically)) { CallBack(u, null) }
     }
