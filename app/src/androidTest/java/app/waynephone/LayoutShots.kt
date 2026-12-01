@@ -1,0 +1,75 @@
+package app.waynephone
+
+import android.graphics.Bitmap
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.Density
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import app.waynephone.data.Event
+import app.waynephone.data.Unread
+import app.waynephone.ui.AllNewScreen
+import app.waynephone.ui.HomeScreen
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+
+/**
+ * Not a check: renders home and the See-all list with busy, real-looking data and saves PNGs
+ * to the app's files (Android/data/app.waynephone/files/shots) so layout can be looked at.
+ */
+@RunWith(AndroidJUnit4::class)
+class LayoutShots {
+    @get:Rule val compose = createComposeRule()
+    private val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+    private val now = System.currentTimeMillis()
+
+    private fun msg(from: String, text: String, mins: Long) =
+        Unread("w|$from|$text", Defaults.WHATSAPP, "⁨$from⁩", text, now - mins * 60_000, missedCall = false, open = null)
+    private fun call(from: String, mins: Long, n: Int) = (0 until n).map {
+        Unread("c|$from|$it", Defaults.dialer(ctx), from, "", now - (mins + it) * 60_000, missedCall = true, open = null, number = "5551234567")
+    }
+
+    private val unread = listOf(
+        msg("Gail", "Reacted 🥰 to \"I love YOU\"", 9),
+        msg("(838) 240-7668", "We're currently filling 18 spots. If you're interested, reply YES", 280),
+        msg("Mom", "❤️ to “Yes!”", 330),
+    ) + call("Mike Jennings", 1430, 3) + listOf(
+        msg("Joe Fitzgerald-Montgomery", "Reacted ❤️ to an image", 1560),
+        msg("+1 234-567-8901", "👍 to “Sent!”", 2100),
+    )
+    private val tiles = listOf(
+        Defaults.quickSettingsTile(),
+        Tile("apps", "Apps", TileKind.APP, listOf(AppLauncher.ALL_APPS), TileIcon.APPS, TileColor.PURPLE),
+        Tile("phone", "Phone", TileKind.PHONE, listOf(Defaults.dialer(ctx)), TileIcon.PHONE, TileColor.GREEN),
+        Tile("messaging", "Messaging", TileKind.FOLDER, listOf(Defaults.WHATSAPP), TileIcon.CHAT, TileColor.BLUE),
+    )
+    private val event = Event(1, "Work Order Task WOT0012345 - replace router at main office", now + 3_600_000, now + 7_200_000, false)
+
+    private fun shoot(name: String, content: @androidx.compose.runtime.Composable () -> Unit) {
+        compose.setContent {
+            val base = LocalDensity.current
+            val w = LocalConfiguration.current.screenWidthDp.toFloat()
+            CompositionLocalProvider(LocalDensity provides Density(base.density * w / 400f, fontScale = 1f)) { content() }
+        }
+        compose.waitForIdle()
+        val bmp = compose.onRoot().captureToImage().asAndroidBitmap()
+        val dir = File(ctx.getExternalFilesDir(null), "shots").apply { mkdirs() }
+        File(dir, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    private fun home(events: List<Event>?, alerts: List<String> = emptyList()) = @androidx.compose.runtime.Composable {
+        HomeScreen(now, null, tiles, unread, events, {}, {}, {}, {}, {}, null, {}, alerts)
+    }
+
+    @Test fun homeWithEvent() = shoot("home-event", home(listOf(event)))
+    @Test fun homeNoEvent() = shoot("home-noevent", home(emptyList()))
+    @Test fun homeEventAlert() = shoot("home-event-alert", home(listOf(event), listOf("Wi-Fi is off")))
+    @Test fun allNew() = shoot("all-new") { AllNewScreen(now, unread) {} }
+}

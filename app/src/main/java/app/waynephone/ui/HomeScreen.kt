@@ -40,6 +40,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -90,14 +93,20 @@ fun HomeScreen(
 ) {
     val groups = remember(unread) { groupUnread(unread) }
     val zone = ZoneId.systemDefault()
-    Column(
+    androidx.compose.foundation.layout.BoxWithConstraints(
         Modifier
             .fillMaxSize()
             .background(Palette.Bg)
             .systemBarsPadding()
             .padding(horizontal = 20.dp, vertical = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
+    // How many people fit on home while the tiles keep at least ~80 dp rows: a rough budget
+    // (clock, card header and "See all", next event, alert, two tile rows), ~88 dp per person.
+    val hasEvent = !events.isNullOrEmpty()
+    val budget = maxHeight - 120.dp - 104.dp - 80.dp * 2 - 12.dp - 14.dp * 3 -
+        (if (hasEvent) 110.dp else 0.dp) - (if (alerts.isNotEmpty()) 84.dp else 0.dp)
+    val maxRows = (budget / 88.dp).toInt().coerceIn(1, MAX_UNREAD)
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Clock(now, zone, weather, onClockTap, onWeatherTap, onDateTap)
         if (alerts.isNotEmpty()) SettingsAlert(alerts, onAlertTap)
         if (groups.isEmpty()) {
@@ -105,12 +114,13 @@ fun HomeScreen(
             // Nothing new: the calendar gets the room instead.
             if (!events.isNullOrEmpty()) ComingUp(now, zone, events.take(if (alerts.isEmpty()) 3 else 2), onEvent)
         } else {
-            // With an alert showing, two people plus "See all" keeps the tiles full size.
-            NewCard(now, zone, groups, unread.size, if (alerts.isEmpty()) MAX_UNREAD else MAX_UNREAD - 1, onUnread, onSeeAll)
+            // As many people as fit (see maxRows), then "See all".
+            NewCard(now, zone, groups, unread.size, maxRows, onUnread, onSeeAll)
             // The next event always keeps its spot; the tiles get shorter instead.
             if (!events.isNullOrEmpty()) NextEvent(now, zone, events.first(), onEvent)
         }
         TileGrid(tiles, unread, onTile, Modifier.weight(1f))
+    }
     }
 }
 
@@ -239,8 +249,8 @@ fun UnreadRow(now: Long, zone: ZoneId, g: UnreadGroup, onOpen: (Unread) -> Unit,
         Box(Modifier.padding(top = 2.dp).size(48.dp).background(avatarColor(u.pkg), CircleShape), contentAlignment = Alignment.Center) {
             if (u.missedCall) {
                 Icon(Icons.Outlined.Call, contentDescription = null, tint = Palette.Bg, modifier = Modifier.size(26.dp))
-            } else if (u.from.firstOrNull()?.isLetter() == true) {
-                Text(u.from.take(1).uppercase(), color = Palette.Bg, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            } else if (cleanName(u.from).firstOrNull()?.isLetter() == true) {
+                Text(cleanName(u.from).take(1).uppercase(), color = Palette.Bg, fontSize = 24.sp, fontWeight = FontWeight.Bold)
             } else {
                 // Not a saved contact (just a number): a person icon instead of "(" or a digit.
                 Icon(Icons.Outlined.Person, contentDescription = null, tint = Palette.Bg, modifier = Modifier.size(28.dp))
@@ -256,31 +266,48 @@ fun UnreadRow(now: Long, zone: ZoneId, g: UnreadGroup, onOpen: (Unread) -> Unit,
         // On home, a missed call puts an icon-only Call button at the right edge.
         val callAtRight = flat && canCall
         val ago = TimeText.ago(now, u.time, zone)
-        // The name gets the whole width (up to 2 lines) and the time sits on its own line below,
-        // so numbers and full names aren't cut off by the time.
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    u.from, color = Palette.Text, fontSize = 24.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold,
-                    maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
-                )
-                if (g.count > 1) {
-                    Text(
-                        g.count.toString(), color = Palette.OnAccent, fontSize = 17.sp, fontWeight = FontWeight.Bold,
-                        modifier = Modifier
-                            .padding(start = 8.dp)
-                            .background(Palette.Accent, RoundedCornerShape(12.dp))
-                            .padding(horizontal = 9.dp, vertical = 1.dp),
-                    )
+        // Name and time share the top line when they fit; a long name or number gets the whole
+        // line (wrapping to 2 lines if it must) and the time moves under the message.
+        val name = cleanName(u.from)
+        val nameStyle = TextStyle(fontSize = 24.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold)
+        val timeStyle = TextStyle(fontSize = 18.sp)
+        val measurer = rememberTextMeasurer()
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f)) {
+            val badgeW = if (g.count > 1) 44.dp else 0.dp
+            val nameW = with(LocalDensity.current) { measurer.measure(name, nameStyle, softWrap = false).size.width.toDp() }
+            val timeW = with(LocalDensity.current) { measurer.measure(ago, timeStyle, softWrap = false).size.width.toDp() }
+            val timeOnTop = nameW + badgeW + 12.dp + timeW <= maxWidth
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            name, color = Palette.Text, style = nameStyle,
+                            maxLines = if (timeOnTop) 1 else 2, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        if (g.count > 1) {
+                            Text(
+                                g.count.toString(), color = Palette.OnAccent, fontSize = 17.sp, fontWeight = FontWeight.Bold,
+                                modifier = Modifier
+                                    .padding(start = 8.dp)
+                                    .background(Palette.Accent, RoundedCornerShape(12.dp))
+                                    .padding(horizontal = 9.dp, vertical = 1.dp),
+                            )
+                        }
+                    }
+                    if (timeOnTop) Text(ago, color = Palette.Muted, style = timeStyle, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 12.dp))
                 }
+                Text(line, color = Palette.Soft, fontSize = 21.sp, lineHeight = 26.sp, maxLines = if (flat) 1 else 2, overflow = TextOverflow.Ellipsis)
+                if (!timeOnTop) Text(ago, color = Palette.Muted, style = timeStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (!flat && canCall) Box(Modifier.padding(top = 8.dp)) { CallBack(u, "Call back") }
             }
-            Text(line, color = Palette.Soft, fontSize = 21.sp, lineHeight = 26.sp, maxLines = if (flat) 1 else 2, overflow = TextOverflow.Ellipsis)
-            Text(ago, color = Palette.Muted, fontSize = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (!flat && canCall) Box(Modifier.padding(top = 8.dp)) { CallBack(u, "Call back") }
         }
         if (callAtRight) Box(Modifier.align(Alignment.CenterVertically)) { CallBack(u, null) }
     }
 }
+
+/** Drops the invisible direction marks that messaging apps wrap around names and numbers. */
+private fun cleanName(s: String) = s.filterNot { it in "\u200E\u200F\u202A\u202B\u202C\u202D\u202E\u2066\u2067\u2068\u2069" }.trim()
 
 /** Set by MainActivity: shows "Call …?" for a missed call, then rings it. */
 val LocalCallBack = androidx.compose.runtime.staticCompositionLocalOf<(Unread) -> Unit> { {} }
@@ -370,7 +397,7 @@ private fun NextEvent(now: Long, zone: ZoneId, e: Event, onEvent: (Event) -> Uni
         Icon(Icons.Outlined.CalendarMonth, contentDescription = null, tint = Palette.Blue, modifier = Modifier.size(32.dp))
         Column {
             Text(TimeText.event(e.begin, e.allDay, now, zone), color = Palette.Blue, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-            Text(e.title, color = Palette.Text, fontSize = 23.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(e.title, color = Palette.Text, fontSize = 23.sp, lineHeight = 27.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }
