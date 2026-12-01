@@ -101,12 +101,12 @@ fun HomeScreen(
             .systemBarsPadding()
             .padding(horizontal = 20.dp, vertical = 18.dp),
     ) {
-    // How many people fit on home while the tiles keep at least ~76 dp rows. Rough sizes measured
+    // How many people fit on home while the tiles keep at least ~90 dp rows. Rough sizes measured
     // on an A54-shaped emulator: clock 112, card header + "See all" 90, a person 74, the next
     // event 98, or 50 squeezed to one line, which it is with 3+ people new.
     val hasEvent = !events.isNullOrEmpty()
     val eventLines = if (groups.size > 2) 1 else 2
-    val budget = maxHeight - 112.dp - 90.dp - 76.dp * 2 - 12.dp - 12.dp * 3 -
+    val budget = maxHeight - 112.dp - 90.dp - 90.dp * 2 - 12.dp - 12.dp * 3 -
         (if (hasEvent) (if (eventLines == 1) 50.dp else 98.dp) else 0.dp) - (if (alerts.isNotEmpty()) 70.dp else 0.dp)
     val maxRows = (budget / 74.dp).toInt().coerceIn(1, MAX_UNREAD)
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
