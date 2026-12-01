@@ -465,11 +465,11 @@ private fun TileButton(t: Tile, badge: Int, onTile: (Tile) -> Unit, modifier: Mo
             .heightIn(min = 72.dp)
             .bigTap(Round22, colors.fill, pressed = colors.border, border = colors.border) { onTile(t) },
     ) {
-        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().padding(10.dp)) {
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().padding(8.dp)) {
             // Shorter rows (a busy home) shrink the picture, never the name, so the label always fits.
             val roomy = maxHeight >= 108.dp
             val iconSize = (maxHeight - 6.dp - 31.dp).coerceIn(26.dp, 46.dp)
-            val short = maxHeight < 64.dp
+            val short = maxHeight < 56.dp
             if (short) {
                 // Very busy home: small picture beside the name, one line.
                 // The count takes the picture's place, so it never covers the name.
@@ -495,7 +495,7 @@ private fun TileButton(t: Tile, badge: Int, onTile: (Tile) -> Unit, modifier: Mo
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            if (badge > 0 && !short) Box(Modifier.align(Alignment.TopEnd)) { CountBadge(badge, 38.dp) }
+            if (badge > 0 && !short) Box(Modifier.align(Alignment.TopEnd)) { CountBadge(badge, if (roomy) 38.dp else 30.dp) }
         }
     }
 }
