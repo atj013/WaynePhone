@@ -64,12 +64,20 @@ class LayoutShots {
         File(dir, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
-    private fun home(events: List<Event>?, alerts: List<String> = emptyList()) = @androidx.compose.runtime.Composable {
-        HomeScreen(now, null, tiles, unread, events, {}, {}, {}, {}, {}, null, {}, alerts)
+    private val events = listOf(
+        event,
+        Event(2, "Dentist - Dr. Patel", now + 26 * 3_600_000L, now + 27 * 3_600_000L, false),
+        Event(3, "Lunch with Bob", now + 50 * 3_600_000L, now + 51 * 3_600_000L, false),
+    )
+
+    private fun home(events: List<Event>?, alerts: List<String> = emptyList(), people: List<Unread> = unread) = @androidx.compose.runtime.Composable {
+        HomeScreen(now, null, tiles, people, events, {}, {}, {}, {}, {}, null, {}, alerts)
     }
 
-    @Test fun homeWithEvent() = shoot("home-event", home(listOf(event)))
+    @Test fun homeWithEvent() = shoot("home-event", home(events))
+    @Test fun homeOnePerson() = shoot("home-1person", home(events, people = unread.take(1)))
+    @Test fun homeTwoPeople() = shoot("home-2people", home(events, people = unread.take(2)))
     @Test fun homeNoEvent() = shoot("home-noevent", home(emptyList()))
-    @Test fun homeEventAlert() = shoot("home-event-alert", home(listOf(event), listOf("Wi-Fi is off")))
+    @Test fun homeEventAlert() = shoot("home-event-alert", home(events, listOf("Wi-Fi is off")))
     @Test fun allNew() = shoot("all-new") { AllNewScreen(now, unread) {} }
 }

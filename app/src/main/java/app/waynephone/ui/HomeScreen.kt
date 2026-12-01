@@ -109,6 +109,15 @@ fun HomeScreen(
     val budget = maxHeight - 112.dp - 90.dp - 90.dp * 2 - 12.dp - 12.dp * 3 -
         (if (hasEvent) (if (eventLines == 1) 50.dp else 98.dp) else 0.dp) - (if (alerts.isNotEmpty()) 70.dp else 0.dp)
     val maxRows = (budget / 74.dp).toInt().coerceIn(1, MAX_UNREAD)
+    // Room left once the people are shown (no "See all" bar frees ~53 dp) goes to more events:
+    // "Coming up" with 2 events costs ~88 dp more than one event, with 3 ~150.
+    val spare = budget - 74.dp * minOf(groups.size, maxRows) + (if (groups.size <= maxRows) 53.dp else 0.dp)
+    val eventCount = when {
+        events.isNullOrEmpty() -> 0
+        spare >= 150.dp -> 3
+        spare >= 88.dp -> 2
+        else -> 1
+    }.coerceAtMost(events?.size ?: 0)
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Clock(now, zone, weather, onClockTap, onWeatherTap, onDateTap)
         if (alerts.isNotEmpty()) SettingsAlert(alerts, onAlertTap)
@@ -120,7 +129,8 @@ fun HomeScreen(
             // As many people as fit (see maxRows), then "See all".
             NewCard(now, zone, groups, unread.size, maxRows, onUnread, onSeeAll)
             // The next event always keeps its spot; the tiles get shorter instead.
-            if (!events.isNullOrEmpty()) NextEvent(now, zone, events.first(), onEvent, compact = eventLines == 1)
+            if (eventCount > 1) ComingUp(now, zone, events!!.take(eventCount), onEvent)
+            else if (eventCount == 1) NextEvent(now, zone, events!!.first(), onEvent, compact = eventLines == 1)
         }
         TileGrid(tiles, unread, onTile, Modifier.weight(1f))
     }
