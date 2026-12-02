@@ -97,7 +97,7 @@ fun HomeScreen(
     androidx.compose.foundation.layout.BoxWithConstraints(
         Modifier
             .fillMaxSize()
-            .background(Palette.Bg)
+            .background(Palette.HomeGround)
             .systemBarsPadding()
             .padding(horizontal = 20.dp, vertical = 18.dp),
     ) {
@@ -145,12 +145,12 @@ private fun Clock(now: Long, zone: ZoneId, weather: Weather?, onClockTap: () -> 
             Row(
                 verticalAlignment = Alignment.Bottom,
                 modifier = Modifier
-                    .bigTap(RoundedCornerShape(16.dp), Palette.Bg) { onClockTap() }
+                    .bigTap(RoundedCornerShape(16.dp), Color.Transparent, pressed = Palette.Card) { onClockTap() }
                     .padding(horizontal = 4.dp),
             ) {
-                Text(TimeText.clock(now, zone), color = Palette.Text, fontSize = 64.sp, fontWeight = FontWeight.Bold, lineHeight = 66.sp, maxLines = 1, softWrap = false)
+                Text(TimeText.clock(now, zone), color = Palette.HomeText, fontSize = 64.sp, fontWeight = FontWeight.Bold, lineHeight = 66.sp, maxLines = 1, softWrap = false)
                 Text(
-                    TimeText.amPm(now, zone), color = Palette.Soft, fontSize = 24.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
+                    TimeText.amPm(now, zone), color = Palette.HomeSoft, fontSize = 24.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
                     modifier = Modifier.padding(start = 8.dp, bottom = 8.dp),
                 )
             }
@@ -159,19 +159,19 @@ private fun Clock(now: Long, zone: ZoneId, weather: Weather?, onClockTap: () -> 
             if (weather != null) {
                 // A button when family picked a weather app in Setup; otherwise just text.
                 val tap = if (onWeatherTap != null) {
-                    Modifier.bigTap(RoundedCornerShape(16.dp), Palette.Bg) { onWeatherTap() }.padding(horizontal = 6.dp, vertical = 2.dp)
+                    Modifier.bigTap(RoundedCornerShape(16.dp), Color.Transparent, pressed = Palette.Card) { onWeatherTap() }.padding(horizontal = 6.dp, vertical = 2.dp)
                 } else Modifier
                 Column(horizontalAlignment = Alignment.End, modifier = tap) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icon(weather.sky.vector(), contentDescription = null, tint = Palette.Blue, modifier = Modifier.size(34.dp))
-                        Text("${weather.temp}°", color = Palette.Text, fontSize = 36.sp, fontWeight = FontWeight.Bold, lineHeight = 40.sp, maxLines = 1, softWrap = false)
+                        Icon(weather.sky.vector(), contentDescription = null, tint = Palette.HomeIcon, modifier = Modifier.size(34.dp))
+                        Text("${weather.temp}°", color = Palette.HomeText, fontSize = 36.sp, fontWeight = FontWeight.Bold, lineHeight = 40.sp, maxLines = 1, softWrap = false)
                     }
-                    Text(weather.words, color = Palette.Soft, fontSize = 19.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(weather.words, color = Palette.HomeSoft, fontSize = 19.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
         Text(
-            TimeText.date(now, zone), color = Palette.Soft, fontSize = 26.sp, fontWeight = FontWeight.Bold,
+            TimeText.date(now, zone), color = Palette.HomeSoft, fontSize = 26.sp, fontWeight = FontWeight.Bold,
             modifier = Modifier
                 .padding(horizontal = 4.dp)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDateTap),
@@ -500,7 +500,7 @@ private fun TileButton(t: Tile, badge: Int, onTile: (Tile) -> Unit, modifier: Mo
                     else Icon(t.icon.vector(), contentDescription = null, tint = colors.ink, modifier = Modifier.size(30.dp))
                     Spacer(Modifier.size(8.dp))
                     Text(
-                        t.label, color = Palette.Text, fontSize = 24.sp, fontWeight = FontWeight.Bold,
+                        t.label, color = colors.label, fontSize = 24.sp, fontWeight = FontWeight.Bold,
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -512,7 +512,7 @@ private fun TileButton(t: Tile, badge: Int, onTile: (Tile) -> Unit, modifier: Mo
                 Icon(t.icon.vector(), contentDescription = null, tint = colors.ink, modifier = Modifier.size(iconSize))
                 Spacer(Modifier.size(if (roomy) 6.dp else 2.dp))
                 Text(
-                    t.label, color = Palette.Text, fontSize = 26.sp, fontWeight = FontWeight.Bold,
+                    t.label, color = colors.label, fontSize = 26.sp, fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center, maxLines = if (roomy) 2 else 1, lineHeight = 31.sp,
                     overflow = TextOverflow.Ellipsis,
                 )

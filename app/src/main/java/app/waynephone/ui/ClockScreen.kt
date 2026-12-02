@@ -104,11 +104,11 @@ fun ClockScreen(now: Long, onHome: () -> Unit = {}) {
     started?.let { end ->
         LaunchedEffect(end) { delay(2_500); started = null; onHome() }
         Column(
-            Modifier.fillMaxSize().background(Palette.Bg).systemBarsPadding().padding(24.dp),
+            Modifier.fillMaxSize().background(Palette.Ground).systemBarsPadding().padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Icon(Icons.Outlined.Timer, contentDescription = null, tint = teal.ink, modifier = Modifier.size(96.dp))
+            Icon(Icons.Outlined.Timer, contentDescription = null, tint = teal.mark, modifier = Modifier.size(96.dp))
             Text("Timer started", color = Palette.Text, fontSize = 44.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
             Text("Goes off at ${TimeText.time(end, zone)}", color = Palette.Soft, fontSize = 28.sp, textAlign = TextAlign.Center)
         }
@@ -118,7 +118,7 @@ fun ClockScreen(now: Long, onHome: () -> Unit = {}) {
     Column(
         Modifier
             .fillMaxSize()
-            .background(Palette.Bg)
+            .background(Palette.Ground)
             .systemBarsPadding()
             .padding(horizontal = 18.dp, vertical = 18.dp)
             .verticalScroll(rememberScrollState()),
@@ -129,7 +129,7 @@ fun ClockScreen(now: Long, onHome: () -> Unit = {}) {
             Text(TimeText.amPm(now, zone), color = Palette.Soft, fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp, bottom = 6.dp))
         }
 
-        Panel("Alarms", Icons.Outlined.Alarm, orange.ink, Palette.AlarmPanel, Palette.AlarmPanelLine) {
+        Panel("Alarms", Icons.Outlined.Alarm, orange.mark, Palette.AlarmPanel, Palette.AlarmPanelLine) {
             // One list; each alarm, and the button, opens the Clock app's alarms.
             if (alarms.times.isEmpty()) {
                 Text("No alarms set", color = Palette.Soft, fontSize = 24.sp, modifier = Modifier.padding(start = 2.dp))
@@ -138,14 +138,14 @@ fun ClockScreen(now: Long, onHome: () -> Unit = {}) {
                 Column(Modifier.fillMaxWidth().background(Palette.AlarmList, RoundedCornerShape(18.dp))) {
                     alarms.times.forEachIndexed { i, t ->
                         if (i > 0) Box(Modifier.fillMaxWidth().height(2.dp).background(Palette.AlarmPanelLine))
-                        AlarmRow(t, now, zone, orange.ink) { open(AlarmClock.ACTION_SHOW_ALARMS) }
+                        AlarmRow(t, now, zone, orange.mark) { open(AlarmClock.ACTION_SHOW_ALARMS) }
                     }
                 }
             }
-            BigButton("Add or change alarms", Palette.Card, Palette.CardBorder, orange.ink) { open(AlarmClock.ACTION_SHOW_ALARMS) }
+            BigButton("Add or change alarms", Palette.Card, Palette.CardBorder, orange.mark) { open(AlarmClock.ACTION_SHOW_ALARMS) }
         }
 
-        Panel("Timer", Icons.Outlined.Timer, teal.ink, Palette.TimerPanel, Palette.TimerPanelLine) {
+        Panel("Timer", Icons.Outlined.Timer, teal.mark, Palette.TimerPanel, Palette.TimerPanelLine) {
             // The clock app's timer (from its notification), else one started here that hasn't gone off.
             val t = clockTimer
             val endsAt = t?.endsAt ?: timerEnd.takeIf { it > nowMs && t?.paused != true }
@@ -170,7 +170,7 @@ fun ClockScreen(now: Long, onHome: () -> Unit = {}) {
                         if (toggle != null) {
                             val paused = t?.paused == true
                             BigButton(
-                                if (paused) "Resume" else "Pause", teal.ink, teal.border, Palette.Bg, Modifier.weight(1f),
+                                if (paused) "Resume" else "Pause", teal.mark, teal.border, Palette.Bg, Modifier.weight(1f),
                                 icon = if (paused) Icons.Filled.PlayArrow else Icons.Filled.Pause,
                             ) { AppLauncher.send(toggle) }
                         }
@@ -183,7 +183,7 @@ fun ClockScreen(now: Long, onHome: () -> Unit = {}) {
                         }
                     }
                 } else {
-                    BigButton("Open timer", Palette.Card, Palette.CardBorder, teal.ink) {
+                    BigButton("Open timer", Palette.Card, Palette.CardBorder, teal.mark) {
                         t?.open?.let { AppLauncher.send(it) } ?: open(AlarmClock.ACTION_SHOW_TIMERS)
                     }
                 }
@@ -198,7 +198,7 @@ fun ClockScreen(now: Long, onHome: () -> Unit = {}) {
                     )
                     StepButton("+", teal, enabled = step < STEPS.lastIndex) { step++ }
                 }
-                BigButton("Start ${label(STEPS[step])} timer", teal.ink, teal.border, Palette.Bg) { startTimer(STEPS[step]) }
+                BigButton("Start ${label(STEPS[step])} timer", teal.mark, teal.border, Palette.Bg) { startTimer(STEPS[step]) }
             }
         }
     }

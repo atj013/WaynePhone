@@ -110,4 +110,10 @@ object Prefs {
     fun setAskedPermissions(c: Context) {
         p(c).edit().putBoolean("askedPermissions", true).apply()
     }
+
+    /** The look picked in Setup (a [app.waynephone.ui.Theme] name). */
+    fun theme(c: Context): app.waynephone.ui.Theme = app.waynephone.ui.Theme.from(p(c).getString("theme", null))
+    fun setTheme(c: Context, t: app.waynephone.ui.Theme) {
+        p(c).edit().putString("theme", t.name).apply()
+    }
 }

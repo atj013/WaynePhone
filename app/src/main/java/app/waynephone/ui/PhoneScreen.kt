@@ -45,7 +45,7 @@ private val CallInk = Color(0xFF0E1116)
 
 /** Avatar colours, picked by name so a person keeps theirs. */
 private val avatarColors = listOf(TileColor.PINK, TileColor.BLUE, TileColor.ORANGE, TileColor.PURPLE, TileColor.TEAL, TileColor.GREEN)
-private fun avatarColor(name: String) = Palette.tile(avatarColors[Math.floorMod(name.hashCode(), avatarColors.size)]).ink
+private fun avatarColor(name: String) = Palette.tile(avatarColors[Math.floorMod(name.hashCode(), avatarColors.size)]).mark
 
 /** The Phone tile opened: favorite people, the last few calls, and the keypad. Every call asks first. */
 @Composable
@@ -58,7 +58,7 @@ fun PhoneScreen(
 ) {
     val zone = ZoneId.systemDefault()
     // Centred like the other folders; scrolls only if six people and three calls don't fit.
-    Box(Modifier.fillMaxSize().background(Palette.Bg).systemBarsPadding(), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize().background(Palette.Ground).systemBarsPadding(), contentAlignment = Alignment.Center) {
     Column(
         Modifier
             .verticalScroll(rememberScrollState())
@@ -180,7 +180,7 @@ fun ConfirmCallScreen(name: String, onCall: () -> Unit, onCancel: () -> Unit) {
     Column(
         Modifier
             .fillMaxSize()
-            .background(Palette.Bg)
+            .background(Palette.Ground)
             .systemBarsPadding()
             .padding(horizontal = 20.dp, vertical = 18.dp),
         horizontalAlignment = Alignment.CenterHorizontally,

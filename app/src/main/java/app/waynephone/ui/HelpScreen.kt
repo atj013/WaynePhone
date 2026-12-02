@@ -79,7 +79,7 @@ fun HelpScreen() {
     Column(
         Modifier
             .fillMaxSize()
-            .background(Palette.Bg)
+            .background(Palette.Ground)
             .systemBarsPadding()
             .padding(horizontal = 16.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),

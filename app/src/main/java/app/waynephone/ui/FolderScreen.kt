@@ -47,13 +47,13 @@ fun FolderScreen(tile: Tile, unread: List<Unread>, onApp: (String) -> Unit) {
     Column(
         Modifier
             .fillMaxSize()
-            .background(Palette.Bg)
+            .background(Palette.Ground)
             .systemBarsPadding()
             .padding(horizontal = 20.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(horizontal = 6.dp)) {
-            Icon(tile.icon.vector(), contentDescription = null, tint = colors.ink, modifier = Modifier.size(40.dp))
+            Icon(tile.icon.vector(), contentDescription = null, tint = colors.mark, modifier = Modifier.size(40.dp))
             Text(tile.label, color = Palette.Text, fontSize = 40.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         // One column of big rows while they fit; otherwise two across, so nothing needs scrolling.
@@ -138,7 +138,7 @@ fun AllNewScreen(now: Long, unread: List<Unread>, onOpen: (Unread) -> Unit) {
     Column(
         Modifier
             .fillMaxSize()
-            .background(Palette.Bg)
+            .background(Palette.Ground)
             .systemBarsPadding()
             .padding(horizontal = 20.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
@@ -171,7 +171,7 @@ fun AllAppsScreen(onApp: (String) -> Unit) {
     Column(
         Modifier
             .fillMaxSize()
-            .background(Palette.Bg)
+            .background(Palette.Ground)
             .systemBarsPadding()
             .padding(horizontal = 20.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),

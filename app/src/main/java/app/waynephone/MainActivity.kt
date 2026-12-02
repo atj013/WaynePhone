@@ -63,6 +63,7 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
         )
+        Palette.theme = Prefs.theme(this)
         setContent { Root(homePresses.intValue) }
     }
 
@@ -247,9 +248,20 @@ private fun Root(homePresses: Int) {
         if (s.missed != null) app.waynephone.ui.placeCallBack(context, s.missed) else Calls.call(context, s.number)
     }
 
+    // Hi-fi's home is light grey, so the status and nav bar icons go dark there.
+    val view = androidx.compose.ui.platform.LocalView.current
+    val lightBars = Palette.theme == app.waynephone.ui.Theme.HIFI && screen == Screen.Home
+    androidx.compose.runtime.SideEffect {
+        val window = (view.context as? android.app.Activity)?.window ?: return@SideEffect
+        androidx.core.view.WindowCompat.getInsetsController(window, view).apply {
+            isAppearanceLightStatusBars = lightBars
+            isAppearanceLightNavigationBars = lightBars
+        }
+    }
+
     MaterialTheme(colorScheme = darkColorScheme(background = Palette.Bg, surface = Palette.Bg, primary = Palette.Accent)) {
         CompositionLocalProvider(app.waynephone.ui.LocalCallBack provides onCallBack) {
-        Box(Modifier.fillMaxSize().background(Palette.Bg)) {
+        Box(Modifier.fillMaxSize().background(Palette.Ground)) {
             when (val s = screen) {
                 Screen.Home -> CompositionLocalProvider(LocalDensity provides wayneDensity) {
                     HomeScreen(

@@ -167,7 +167,7 @@ fun SetupScreen(
     var setupOpen by remember { mutableStateOf(false) }
 
     LazyColumn(
-        Modifier.fillMaxSize().background(Palette.Bg).systemBarsPadding(),
+        Modifier.fillMaxSize().background(Palette.Ground).systemBarsPadding(),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(18.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -195,7 +195,7 @@ fun SetupScreen(
                     .padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(Modifier.size(12.dp).background(if (missing == 0) Palette.tile(TileColor.GREEN).ink else Palette.Danger, CircleShape))
+                Box(Modifier.size(12.dp).background(if (missing == 0) Palette.tile(TileColor.GREEN).mark else Palette.Danger, CircleShape))
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                     Text("Permissions", color = Palette.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                     Text(if (missing == 0) "All set" else "$missing need attention", color = Palette.Muted, fontSize = 14.sp)
@@ -271,7 +271,7 @@ fun SetupScreen(
                 Modifier.fillMaxWidth().background(Palette.Card, RoundedCornerShape(14.dp)).padding(start = 14.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(t.icon.vector(), contentDescription = null, tint = Palette.tile(t.color).ink, modifier = Modifier.size(26.dp))
+                Icon(t.icon.vector(), contentDescription = null, tint = Palette.tile(t.color).mark, modifier = Modifier.size(26.dp))
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                     Text(t.label, color = Palette.Text, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                     Text(describe(context, t), color = Palette.Muted, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -324,6 +324,20 @@ fun SetupScreen(
                 enabled = favorites.size < Calls.MAX_FAVORITES,
                 modifier = Modifier.fillMaxWidth(),
             ) { Text(if (favorites.size < Calls.MAX_FAVORITES) "Add a person from Contacts" else "Full (${Calls.MAX_FAVORITES} people)", color = Palette.Text) }
+        }
+
+        item { Section("Theme") }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Theme.entries.forEach { th ->
+                    val on = Palette.theme == th
+                    OutlinedButton(
+                        onClick = { Palette.theme = th; Prefs.setTheme(context, th) }, modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.outlinedButtonColors(containerColor = if (on) Palette.Accent else Palette.Bg),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 8.dp),
+                    ) { Text(th.label, color = if (on) Palette.OnAccent else Palette.Text, fontSize = 14.sp, maxLines = 1) }
+                }
+            }
         }
 
         item { Section("Hide new messages older than") }
@@ -453,7 +467,7 @@ private fun StatusRow(title: String, detail: String, ok: Boolean, action: String
         Modifier.fillMaxWidth().background(Palette.Card, RoundedCornerShape(14.dp)).padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(12.dp).background(if (ok) Palette.tile(TileColor.GREEN).ink else Palette.Danger, CircleShape))
+        Box(Modifier.size(12.dp).background(if (ok) Palette.tile(TileColor.GREEN).mark else Palette.Danger, CircleShape))
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             Text(title, color = Palette.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
             Text(detail, color = Palette.Muted, fontSize = 14.sp)
@@ -488,7 +502,7 @@ private fun TileEditor(tile: Tile, isNew: Boolean, onSave: (Tile) -> Unit, onDel
     Column(
         Modifier
             .fillMaxSize()
-            .background(Palette.Bg)
+            .background(Palette.Ground)
             .systemBarsPadding()
             .padding(18.dp)
             .verticalScroll(rememberScrollState()),
@@ -556,7 +570,7 @@ private fun TileEditor(tile: Tile, isNew: Boolean, onSave: (Tile) -> Unit, onDel
                         .border(2.dp, if (ic == t.icon) Palette.Accent else Palette.CardBorder, RoundedCornerShape(12.dp))
                         .clickable { t = t.copy(icon = ic) },
                     contentAlignment = Alignment.Center,
-                ) { Icon(ic.vector(), contentDescription = ic.name.lowercase(), tint = Palette.tile(t.color).ink) }
+                ) { Icon(ic.vector(), contentDescription = ic.name.lowercase(), tint = Palette.tile(t.color).mark) }
             }
         }
 
@@ -600,7 +614,7 @@ private fun AppPicker(multi: Boolean, selected: List<String>, onDone: (List<Stri
     var picked by remember { mutableStateOf(selected) }
     BackHandler { onCancel() }
 
-    Column(Modifier.fillMaxSize().background(Palette.Bg).systemBarsPadding().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxSize().background(Palette.Ground).systemBarsPadding().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(if (multi) "Choose apps" else "Choose an app", color = Palette.Text, fontSize = 26.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             if (multi) {
