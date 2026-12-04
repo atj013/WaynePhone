@@ -81,7 +81,7 @@ class NewMessagesTest : WayneTest() {
         arrive(missedCall("Linda", number = "5551234567"))
         see("Linda")
         see("Missed call")
-        tap("Call")
+        tap(callButton, what = "the Call button")
         // "Call Linda?" first, then it rings (or opens the keypad without the phone permission).
         see("Call Linda?")
         tap("Call")
@@ -92,7 +92,7 @@ class NewMessagesTest : WayneTest() {
     fun missedCallWithoutANumberHasNoCallBack() {
         arrive(missedCall("Unknown caller", number = null))
         see("Missed call")
-        assertTrue(!exists("Call"))
+        assertTrue(!exists(callButton))
     }
 
     @Test
@@ -107,7 +107,7 @@ class NewMessagesTest : WayneTest() {
         see("2 NEW")
         see("Bob")
         see("Linda")
-        see("Call")
+        see(callButton, what = "the Call button")
     }
 
     @Test

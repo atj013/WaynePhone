@@ -104,7 +104,7 @@ class RealNotificationsTest : WayneTest(listener = true) {
             )
             see("Missed call", timeoutMs = 20_000)
             see("Linda")
-            tap("Call")
+            tap(callButton, what = "the Call button")
             assertTrue("Call back should press the notification's own Call back", pressed.await(10, TimeUnit.SECONDS))
         } finally {
             ctx.unregisterReceiver(receiver)
