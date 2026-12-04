@@ -101,8 +101,7 @@ fun HomeScreen(
             .systemBarsPadding()
             .padding(horizontal = 20.dp, vertical = 18.dp),
     ) {
-    // How many people fit on home while the tiles keep roomy rows (~110 dp; at 90 the real A54
-    // squeezed them to ~60 dp, Adam 2026-12-04). Rough sizes measured
+    // How many people fit on home while the tiles keep at least ~90 dp rows. Rough sizes measured
     // on an A54-shaped emulator: clock 112, card header + "See all" 90, a person 74, the next
     // event 98, or 50 squeezed to one line, which it is with 3+ people new.
     val hasEvent = !events.isNullOrEmpty()
@@ -281,7 +280,8 @@ fun UnreadRow(now: Long, zone: ZoneId, g: UnreadGroup, onOpen: (Unread) -> Unit,
         val callAtRight = flat && canCall
         val ago = TimeText.ago(now, u.time, zone)
         // Name and time share the top line when they fit; a long name or number gets the whole
-        // line (wrapping to 2 lines if it must) and the time moves under the message.
+        // line and the time moves beside the message (on home, so every row stays 2 lines and
+        // 3 people fit, Adam 2026-12-04) or under it (See all, where the name may wrap).
         val name = cleanName(u.from)
         val nameStyle = TextStyle(fontSize = 24.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold)
         val timeStyle = TextStyle(fontSize = 18.sp)
@@ -296,7 +296,7 @@ fun UnreadRow(now: Long, zone: ZoneId, g: UnreadGroup, onOpen: (Unread) -> Unit,
                     Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             name, color = Palette.Text, style = nameStyle,
-                            maxLines = if (timeOnTop) 1 else 2, overflow = TextOverflow.Ellipsis,
+                            maxLines = if (timeOnTop || flat) 1 else 2, overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false),
                         )
                         if (g.count > 1) {
@@ -311,8 +311,11 @@ fun UnreadRow(now: Long, zone: ZoneId, g: UnreadGroup, onOpen: (Unread) -> Unit,
                     }
                     if (timeOnTop) Text(ago, color = Palette.Muted, style = timeStyle, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 12.dp))
                 }
-                Text(line, color = Palette.Soft, fontSize = 21.sp, lineHeight = 26.sp, maxLines = if (flat) 1 else 2, overflow = TextOverflow.Ellipsis)
-                if (!timeOnTop) Text(ago, color = Palette.Muted, style = timeStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (flat && !timeOnTop) Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(line, color = Palette.Soft, fontSize = 21.sp, lineHeight = 26.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Text(TimeText.agoShort(now, u.time, zone), color = Palette.Muted, style = timeStyle, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 10.dp))
+                } else Text(line, color = Palette.Soft, fontSize = 21.sp, lineHeight = 26.sp, maxLines = if (flat) 1 else 2, overflow = TextOverflow.Ellipsis)
+                if (!timeOnTop && !flat) Text(ago, color = Palette.Muted, style = timeStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (!flat && canCall) Box(Modifier.padding(top = 8.dp)) { CallBack(u, "Call back") }
             }
         }
@@ -457,7 +460,7 @@ private fun ComingUp(now: Long, zone: ZoneId, events: List<Event>, onEvent: (Eve
 }
 
 /** Height kept free for each row of tiles when deciding how many people fit on home. */
-private val TILE_ROW_RESERVE = 112.dp
+private val TILE_ROW_RESERVE = 90.dp
 
 /** A tile name that shrinks a little (down to 19 sp) rather than cut off, e.g. "Messaging" beside a count. */
 @Composable
