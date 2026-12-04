@@ -8,6 +8,7 @@ import android.net.Uri
 import android.provider.CallLog
 import android.provider.ContactsContract
 import android.telephony.PhoneNumberUtils
+import android.provider.ContactsContract.CommonDataKinds.Phone as P
 import app.waynephone.AppLauncher
 import app.waynephone.TimeText
 import org.json.JSONArray
@@ -148,7 +149,7 @@ object Calls {
     /** Contacts with a phone number, one entry per person, sorted by name. Empty without permission. */
     fun contacts(c: Context): List<Contact> {
         if (!canReadContacts(c)) return emptyList()
-        val P = ContactsContract.CommonDataKinds.Phone
+
         val best = linkedMapOf<Long, Pair<Contact, Boolean>>()
         runCatching {
             c.contentResolver.query(
