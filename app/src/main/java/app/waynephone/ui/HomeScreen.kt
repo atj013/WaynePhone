@@ -101,12 +101,13 @@ fun HomeScreen(
             .systemBarsPadding()
             .padding(horizontal = 20.dp, vertical = 18.dp),
     ) {
-    // How many people fit on home while the tiles keep at least ~90 dp rows. Rough sizes measured
+    // How many people fit on home while the tiles keep roomy rows (~110 dp; at 90 the real A54
+    // squeezed them to ~60 dp, Adam 2026-12-04). Rough sizes measured
     // on an A54-shaped emulator: clock 112, card header + "See all" 90, a person 74, the next
     // event 98, or 50 squeezed to one line, which it is with 3+ people new.
     val hasEvent = !events.isNullOrEmpty()
     val eventLines = if (groups.size > 2) 1 else 2
-    val budget = maxHeight - 112.dp - 90.dp - 90.dp * 2 - 12.dp - 12.dp * 3 -
+    val budget = maxHeight - 112.dp - 90.dp - TILE_ROW_RESERVE * 2 - 12.dp - 12.dp * 3 -
         (if (hasEvent) (if (eventLines == 1) 50.dp else 98.dp) else 0.dp) - (if (alerts.isNotEmpty()) 70.dp else 0.dp)
     val maxRows = (budget / 74.dp).toInt().coerceIn(1, MAX_UNREAD)
     // Room left once the people are shown (no "See all" bar frees ~53 dp) goes to more events:
@@ -455,6 +456,20 @@ private fun ComingUp(now: Long, zone: ZoneId, events: List<Event>, onEvent: (Eve
     }
 }
 
+/** Height kept free for each row of tiles when deciding how many people fit on home. */
+private val TILE_ROW_RESERVE = 112.dp
+
+/** A tile name that shrinks a little (down to 19 sp) rather than cut off, e.g. "Messaging" beside a count. */
+@Composable
+private fun TileLabel(text: String, color: androidx.compose.ui.graphics.Color, maxSp: Int, maxLines: Int) {
+    androidx.compose.foundation.text.BasicText(
+        text,
+        style = TextStyle(color = color, fontSize = maxSp.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, lineHeight = 31.sp),
+        maxLines = maxLines, overflow = TextOverflow.Ellipsis,
+        autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 19.sp, maxFontSize = maxSp.sp, stepSize = 1.sp),
+    )
+}
+
 @Composable
 private fun TileGrid(tiles: List<Tile>, unread: List<Unread>, onTile: (Tile) -> Unit, modifier: Modifier) {
     // Rows of a fixed, generous height sitting at the bottom of the screen (easiest to reach);
@@ -487,7 +502,7 @@ private fun TileButton(t: Tile, badge: Int, onTile: (Tile) -> Unit, modifier: Mo
             .heightIn(min = 72.dp)
             .bigTap(Round22, colors.fill, pressed = colors.border, border = colors.border) { onTile(t) },
     ) {
-        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().padding(8.dp)) {
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 8.dp)) {
             // Shorter rows (a busy home) shrink the picture, never the name, so the label always fits.
             val roomy = maxHeight >= 108.dp
             val iconSize = (maxHeight - 6.dp - 31.dp).coerceIn(26.dp, 46.dp)
@@ -496,13 +511,10 @@ private fun TileButton(t: Tile, badge: Int, onTile: (Tile) -> Unit, modifier: Mo
                 // Very busy home: small picture beside the name, one line.
                 // The count takes the picture's place, so it never covers the name.
                 Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                    if (badge > 0) CountBadge(badge, 34.dp)
+                    if (badge > 0) CountBadge(badge, 30.dp)
                     else Icon(t.icon.vector(), contentDescription = null, tint = colors.ink, modifier = Modifier.size(30.dp))
-                    Spacer(Modifier.size(8.dp))
-                    Text(
-                        t.label, color = colors.label, fontSize = 24.sp, fontWeight = FontWeight.Bold,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
+                    Spacer(Modifier.size(6.dp))
+                    TileLabel(t.label, colors.label, 24, 1)
                 }
             } else Column(
                 Modifier.fillMaxSize(),
@@ -511,11 +523,7 @@ private fun TileButton(t: Tile, badge: Int, onTile: (Tile) -> Unit, modifier: Mo
             ) {
                 Icon(t.icon.vector(), contentDescription = null, tint = colors.ink, modifier = Modifier.size(iconSize))
                 Spacer(Modifier.size(if (roomy) 6.dp else 2.dp))
-                Text(
-                    t.label, color = colors.label, fontSize = 26.sp, fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center, maxLines = if (roomy) 2 else 1, lineHeight = 31.sp,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                TileLabel(t.label, colors.label, 26, if (roomy) 2 else 1)
             }
             if (badge > 0 && !short) Box(Modifier.align(Alignment.TopEnd)) { CountBadge(badge, if (roomy) 38.dp else 30.dp) }
         }
