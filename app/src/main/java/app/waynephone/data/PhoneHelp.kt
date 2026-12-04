@@ -166,18 +166,54 @@ class RestartHelper : AccessibilityService() {
         return super.onUnbind(intent)
     }
 
+    private val closePanel = Runnable { confirming = false; performGlobalAction(GLOBAL_ACTION_BACK) }
+
     override fun onAccessibilityEvent(event: android.view.accessibility.AccessibilityEvent?) {
+        if (event?.packageName == packageName) return
+        if (confirming) {
+            // Turning mobile data off asks "Turn off mobile data?" first. Back would cancel it
+            // (the bug in Adam's 2026-12-04 recording), so tap its confirm button, then close.
+            val root = rootInActiveWindow ?: return
+            val ok = findConfirm(root) ?: return
+            confirming = false
+            main.removeCallbacks(closePanel)
+            ok.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
+            main.postDelayed({ performGlobalAction(GLOBAL_ACTION_BACK) }, 700)
+            return
+        }
         val target = pending ?: return
         if (System.currentTimeMillis() > pendingUntil) { pending = null; return }
-        if (event?.packageName == packageName) return
         val root = rootInActiveWindow ?: return
         val node = findSwitch(root, target) ?: return
         pending = null
         var n: android.view.accessibility.AccessibilityNodeInfo? = node
         while (n != null && !n.isClickable) n = n.parent
         (n ?: node).performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
-        // Close the panel so Wayne lands back on Quick Settings.
-        main.postDelayed({ performGlobalAction(GLOBAL_ACTION_BACK) }, 700)
+        // Close the panel so Wayne lands back on Quick Settings; a confirm question gets
+        // answered first, so wait a little longer for one to show.
+        confirming = target == Switchable.DATA
+        main.postDelayed(closePanel, if (confirming) 1500L else 700L)
+    }
+
+    /** The "Turn off" button of a "Turn off mobile data?" question, if one is showing. */
+    private fun findConfirm(root: android.view.accessibility.AccessibilityNodeInfo): android.view.accessibility.AccessibilityNodeInfo? {
+        val texts = mutableListOf<String>()
+        val buttons = mutableListOf<android.view.accessibility.AccessibilityNodeInfo>()
+        fun walk(n: android.view.accessibility.AccessibilityNodeInfo?, depth: Int) {
+            if (n == null || depth > 30) return
+            n.text?.toString()?.lowercase()?.trim()?.let { t ->
+                texts += t
+                if (t in CONFIRM_WORDS) {
+                    var c: android.view.accessibility.AccessibilityNodeInfo? = n
+                    while (c != null && !c.isClickable) c = c.parent
+                    if (c != null) buttons += c
+                }
+            }
+            for (i in 0 until n.childCount) walk(n.getChild(i), depth + 1)
+        }
+        walk(root, 0)
+        val asksAboutData = texts.any { it.contains("data") && (it.contains("turn off") || it.contains("?")) }
+        return if (asksAboutData) buttons.firstOrNull() else null
     }
 
     override fun onInterrupt() = Unit
@@ -209,6 +245,8 @@ class RestartHelper : AccessibilityService() {
         private var instance: RestartHelper? = null
         @Volatile private var pending: Switchable? = null
         @Volatile private var pendingUntil = 0L
+        @Volatile private var confirming = false
+        private val CONFIRM_WORDS = setOf("turn off", "ok", "turn off data", "turn off mobile data")
 
         fun powerMenu(): Boolean = instance?.performGlobalAction(GLOBAL_ACTION_POWER_DIALOG) == true
 
