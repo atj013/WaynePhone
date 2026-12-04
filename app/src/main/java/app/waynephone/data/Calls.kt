@@ -21,6 +21,9 @@ import java.util.Locale
 /** A person on the Phone page's "Tap a name to call" grid. Chosen by family in Setup. */
 data class Favorite(val name: String, val number: String)
 
+/** Someone in the phone's contacts, with the number to ring (their default one, else the first). */
+data class Contact(val name: String, val number: String)
+
 /** One line of "Recent calls". */
 data class RecentCall(val name: String, val number: String, val type: Int, val time: Long) {
     val missed get() = type == CallLog.Calls.MISSED_TYPE
@@ -29,7 +32,8 @@ data class RecentCall(val name: String, val number: String, val type: Int, val t
 object Calls {
     /** The Phone page fits this many favorites, two across, without scrolling. */
     const val MAX_FAVORITES = 6
-    const val RECENT_COUNT = 3
+    /** How many calls the Recent tab can page through. */
+    const val RECENT_COUNT = 30
 
     fun encode(favs: List<Favorite>): String = JSONArray().apply {
         favs.forEach { put(JSONObject().put("name", it.name).put("number", it.number)) }
@@ -44,6 +48,7 @@ object Calls {
     }
 
     fun canReadLog(c: Context) = c.checkSelfPermission(Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED
+    fun canReadContacts(c: Context) = c.checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
     fun canCall(c: Context) = c.checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED
 
     /** The last few calls, one per number, newest first. Empty without call-log permission. */
@@ -139,6 +144,39 @@ object Calls {
     }
 
     fun openKeypad(c: Context) = AppLauncher.start(c, Intent(Intent.ACTION_DIAL))
+
+    /** Contacts with a phone number, one entry per person, sorted by name. Empty without permission. */
+    fun contacts(c: Context): List<Contact> {
+        if (!canReadContacts(c)) return emptyList()
+        val P = ContactsContract.CommonDataKinds.Phone
+        val best = linkedMapOf<Long, Pair<Contact, Boolean>>()
+        runCatching {
+            c.contentResolver.query(
+                P.CONTENT_URI, arrayOf(P.CONTACT_ID, P.DISPLAY_NAME, P.NUMBER, P.IS_SUPER_PRIMARY),
+                null, null, null,
+            )?.use { cur ->
+                while (cur.moveToNext()) {
+                    val number = cur.getString(2)?.takeIf { it.isNotBlank() } ?: continue
+                    val id = cur.getLong(0)
+                    val primary = cur.getInt(3) != 0
+                    val have = best[id]
+                    if (have == null || (primary && !have.second)) {
+                        best[id] = Contact(cur.getString(1)?.takeIf { it.isNotBlank() } ?: number, number) to primary
+                    }
+                }
+            }
+        }
+        return sortContacts(best.values.map { it.first })
+    }
+
+    fun sortContacts(list: List<Contact>) = list.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+
+    /** The letter a name is filed under on the Contacts tab: A to Z, else '#'. */
+    fun letterOf(name: String): Char {
+        val ch = name.trim().firstOrNull()?.uppercaseChar() ?: return '#'
+        val plain = java.text.Normalizer.normalize(ch.toString(), java.text.Normalizer.Form.NFD).first()
+        return if (plain in 'A'..'Z') plain else '#'
+    }
 
     /** For Setup's "Add favorite": the contacts app's phone-number picker. */
     fun pickIntent() = Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI)

@@ -111,6 +111,7 @@ private fun Root(homePresses: Int) {
     var screen by remember { mutableStateOf<Screen>(Screen.Home) }
     var tiles by remember { mutableStateOf(Prefs.tiles(context)) }
     var favorites by remember { mutableStateOf(Prefs.favorites(context)) }
+    val phoneUi = remember { app.waynephone.ui.PhoneUiState() }
     var unreadApps by remember { mutableStateOf(Prefs.unreadApps(context)) }
     var showCalendar by remember { mutableStateOf(Prefs.showCalendar(context)) }
 
@@ -199,6 +200,7 @@ private fun Root(homePresses: Int) {
                 arrayOf(
                     android.Manifest.permission.READ_CALENDAR, android.Manifest.permission.ACCESS_COARSE_LOCATION,
                     android.Manifest.permission.READ_CALL_LOG, android.Manifest.permission.CALL_PHONE,
+                    android.Manifest.permission.READ_CONTACTS,
                 ),
             )
         }
@@ -274,7 +276,7 @@ private fun Root(homePresses: Int) {
                             when {
                                 t.kind == TileKind.FOLDER -> screen = Screen.Folder(t.id)
                                 t.kind == TileKind.SETTINGS -> screen = Screen.Help
-                                t.kind == TileKind.PHONE -> { markMissedSeen(); screen = Screen.Phone }
+                                t.kind == TileKind.PHONE -> { markMissedSeen(); phoneUi.reset(); screen = Screen.Phone }
                                 t.packages.firstOrNull() == AppLauncher.ALL_APPS -> screen = Screen.AllApps
                                 t.packages.isNotEmpty() -> {
                                     UnreadStore.openedApp(context, t.packages.first())
@@ -305,12 +307,23 @@ private fun Root(homePresses: Int) {
                     val recent by produceState(emptyList<app.waynephone.data.RecentCall>(), resumes, now) {
                         value = withContext(Dispatchers.IO) { Calls.recent(context) }
                     }
+                    var contactsGrants by remember { mutableIntStateOf(0) }
+                    val canContacts = remember(contactsGrants, resumes) { Calls.canReadContacts(context) }
+                    val contacts by produceState(emptyList<app.waynephone.data.Contact>(), canContacts, resumes) {
+                        value = withContext(Dispatchers.IO) { Calls.contacts(context) }
+                    }
+                    val askContacts = androidx.activity.compose.rememberLauncherForActivityResult(
+                        androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+                    ) { contactsGrants++ }
                     PhoneScreen(
+                        state = phoneUi,
                         now = now,
                         favorites = favorites,
                         recent = recent,
+                        contacts = contacts,
+                        canReadContacts = canContacts,
+                        onAllowContacts = { askContacts.launch(android.Manifest.permission.READ_CONTACTS) },
                         onCall = { name, number -> screen = Screen.ConfirmCall(name, number) },
-                        onKeypad = { Calls.openKeypad(context) },
                     )
                 }
                 is Screen.ConfirmCall -> CompositionLocalProvider(LocalDensity provides wayneDensity) {
