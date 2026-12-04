@@ -2,6 +2,7 @@ package app.waynephone
 
 import android.provider.CallLog
 import app.waynephone.data.Calls
+import app.waynephone.data.Contact
 import app.waynephone.data.Favorite
 import app.waynephone.data.Unread
 import org.junit.Assert.assertEquals
@@ -45,5 +46,14 @@ class PhonePageTest {
             Unread("calllog|2", "dialer", "Jen", "", 3, missedCall = true, open = null, number = "4105550202"),
         )
         assertEquals(listOf("n", "m", "calllog|2"), Calls.mergeMissed(listOf(note, msg), log).map { it.key })
+    }
+
+    @Test fun contactsAreFiledByFirstLetter() {
+        assertEquals('M', Calls.letterOf("margaret Wu"))
+        assertEquals('E', Calls.letterOf("Élodie"))
+        assertEquals('#', Calls.letterOf("+1 555 0100"))
+        assertEquals('#', Calls.letterOf("  "))
+        val sorted = Calls.sortContacts(listOf(Contact("bob", "1"), Contact("Alice", "2"), Contact("Carl", "3")))
+        assertEquals(listOf("Alice", "bob", "Carl"), sorted.map { it.name })
     }
 }

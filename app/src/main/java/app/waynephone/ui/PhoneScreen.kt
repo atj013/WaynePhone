@@ -15,10 +15,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.Dialpad
@@ -37,7 +35,25 @@ import app.waynephone.TileColor
 import app.waynephone.data.Favorite
 import app.waynephone.data.RecentCall
 import app.waynephone.data.Calls
+import app.waynephone.data.Contact
+import android.telephony.PhoneNumberUtils
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.material.icons.automirrored.outlined.Backspace
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import java.time.ZoneId
+import java.util.Locale
 
 /** Green for "call": the same green as the Phone tile. */
 private val CallGreen = Color(0xFF3DDC84)
@@ -47,60 +63,257 @@ private val CallInk = Color(0xFF0E1116)
 private val avatarColors = listOf(TileColor.PINK, TileColor.BLUE, TileColor.ORANGE, TileColor.PURPLE, TileColor.TEAL, TileColor.GREEN)
 private fun avatarColor(name: String) = Palette.tile(avatarColors[Math.floorMod(name.hashCode(), avatarColors.size)]).mark
 
-/** The Phone tile opened: favorite people, the last few calls, and the keypad. Every call asks first. */
+enum class PhoneTab(val label: String, val icon: ImageVector) {
+    FAVORITES("Favorites", Icons.Outlined.StarOutline),
+    RECENT("Recent", Icons.Outlined.Schedule),
+    KEYPAD("Keypad", Icons.Outlined.Dialpad),
+    CONTACTS("Contacts", Icons.Outlined.Person),
+}
+
+/** Where Wayne is on the Phone page. Kept by MainActivity so Cancel on "Call …?" comes back to the same spot. */
+class PhoneUiState {
+    var tab by mutableStateOf(PhoneTab.FAVORITES)
+    var recentPage by mutableIntStateOf(0)
+    var letter by mutableStateOf<Char?>(null)
+    var namesPage by mutableIntStateOf(0)
+    var dialed by mutableStateOf("")
+
+    fun reset() { tab = PhoneTab.FAVORITES; recentPage = 0; letter = null; namesPage = 0; dialed = "" }
+    fun open(t: PhoneTab) {
+        tab = t; recentPage = 0; namesPage = 0
+        if (t == PhoneTab.CONTACTS) letter = null
+    }
+}
+
+/**
+ * The Phone tile opened: four big tabs at the bottom (Favorites, Recent, Keypad, Contacts).
+ * Nothing scrolls: long lists show as many rows as fit, with Previous/Next buttons. Every call asks first.
+ */
 @Composable
 fun PhoneScreen(
+    state: PhoneUiState,
     now: Long,
     favorites: List<Favorite>,
     recent: List<RecentCall>,
+    contacts: List<Contact>,
+    canReadContacts: Boolean,
+    onAllowContacts: () -> Unit,
     onCall: (name: String, number: String) -> Unit,
-    onKeypad: () -> Unit,
 ) {
-    val zone = ZoneId.systemDefault()
-    // Centred like the other folders; scrolls only if six people and three calls don't fit.
-    Box(Modifier.fillMaxSize().background(Palette.Ground).systemBarsPadding(), contentAlignment = Alignment.Center) {
     Column(
-        Modifier
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 18.dp),
+        Modifier.fillMaxSize().background(Palette.Ground).systemBarsPadding().padding(horizontal = 18.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(horizontal = 6.dp)) {
             Icon(Icons.Outlined.Call, contentDescription = null, tint = CallGreen, modifier = Modifier.size(40.dp))
             Text("Phone", color = Palette.Text, fontSize = 40.sp, fontWeight = FontWeight.Bold)
         }
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            when (state.tab) {
+                PhoneTab.FAVORITES -> FavoritesTab(favorites, onCall)
+                PhoneTab.RECENT -> RecentTab(state, now, recent, onCall)
+                PhoneTab.KEYPAD -> KeypadTab(state, onCall)
+                PhoneTab.CONTACTS -> ContactsTab(state, contacts, canReadContacts, onAllowContacts, onCall)
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            PhoneTab.entries.chunked(2).forEach { pair ->
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    pair.forEach { t -> TabButton(t, t == state.tab, Modifier.weight(1f)) { state.open(t) } }
+                }
+            }
+        }
+    }
+}
 
-        if (favorites.isNotEmpty()) {
-            Heading("Tap a name to call")
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                favorites.chunked(2).forEach { pair ->
-                    Row(Modifier.fillMaxWidth().height(if (favorites.size > 4) 110.dp else 124.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        pair.forEach { f -> FavoriteCell(f, Modifier.weight(1f)) { onCall(f.name, f.number) } }
-                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+@Composable
+private fun TabButton(t: PhoneTab, on: Boolean, modifier: Modifier, onTap: () -> Unit) {
+    Row(
+        modifier.height(68.dp).semantics { selected = on }
+            .bigTap(RoundedCornerShape(20.dp), if (on) CallGreen else Palette.Card, pressed = if (on) Color(0xFF2BA864) else Palette.Pressed, border = if (on) CallGreen else Palette.CardBorder, onTap = onTap),
+        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(t.icon, contentDescription = null, tint = if (on) CallInk else CallGreen, modifier = Modifier.size(30.dp))
+        Text(t.label, color = if (on) CallInk else Palette.Text, fontSize = 24.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+    }
+}
+
+@Composable
+private fun Note(text: String) {
+    Text(text, color = Palette.Soft, fontSize = 24.sp, lineHeight = 32.sp, modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp))
+}
+
+@Composable
+private fun FavoritesTab(favorites: List<Favorite>, onCall: (String, String) -> Unit) {
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (favorites.isEmpty()) {
+            Note("No favorites yet. Family can add them in Home Screen Configuration. Contacts has everyone.")
+            return@Column
+        }
+        Heading("Tap a name to call")
+        favorites.chunked(2).forEach { pair ->
+            Row(Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(max = 150.dp).height(150.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                pair.forEach { f -> FavoriteCell(f, Modifier.weight(1f)) { onCall(f.name, f.number) } }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+/** Rows that fit in [height] after a heading and a pager row, at least 1. */
+private fun rowsThatFit(height: Dp, row: Dp, gap: Dp, reserved: Dp) =
+    maxOf(1, ((height - reserved + gap) / (row + gap)).toInt())
+
+@Composable
+private fun RecentTab(state: PhoneUiState, now: Long, recent: List<RecentCall>, onCall: (String, String) -> Unit) {
+    val zone = ZoneId.systemDefault()
+    if (recent.isEmpty()) { Note("No recent calls."); return }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val per = rowsThatFit(maxHeight, 84.dp, 10.dp, reserved = 44.dp + 82.dp)
+        val pages = (recent.size + per - 1) / per
+        val page = state.recentPage.coerceIn(0, pages - 1)
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Heading("Recent calls")
+            recent.drop(page * per).take(per).forEach { r -> RecentRow(r, Calls.describe(r.type, r.time, now, zone)) { onCall(r.name, r.number) } }
+            Pager(page, pages, "Newer calls", "Older calls") { state.recentPage = it }
+        }
+    }
+}
+
+/** Previous / Next buttons, only when there is more than one page. */
+@Composable
+private fun Pager(page: Int, pages: Int, prev: String, next: String, onPage: (Int) -> Unit) {
+    if (pages <= 1) return
+    Row(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (page > 0) PagerButton(prev, Modifier.weight(1f)) { onPage(page - 1) }
+        if (page < pages - 1) PagerButton(next, Modifier.weight(1f)) { onPage(page + 1) }
+    }
+}
+
+@Composable
+private fun PagerButton(text: String, modifier: Modifier, onTap: () -> Unit) {
+    Box(
+        modifier.height(72.dp).bigTap(RoundedCornerShape(22.dp), Palette.SeeAll, border = Palette.CardBorder, onTap = onTap),
+        contentAlignment = Alignment.Center,
+    ) { Text(text, color = Palette.Text, fontSize = 24.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
+}
+
+private val keys = listOf("1" to "", "2" to "ABC", "3" to "DEF", "4" to "GHI", "5" to "JKL", "6" to "MNO", "7" to "PQRS", "8" to "TUV", "9" to "WXYZ", "*" to "", "0" to "+", "#" to "")
+
+@Composable
+private fun KeypadTab(state: PhoneUiState, onCall: (String, String) -> Unit) {
+    val shown = remember(state.dialed) {
+        if (state.dialed.isEmpty()) "" else PhoneNumberUtils.formatNumber(state.dialed, Locale.getDefault().country) ?: state.dialed
+    }
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            Modifier.fillMaxWidth().height(80.dp).background(Palette.Card, RoundedCornerShape(22.dp))
+                .border(2.dp, Palette.CardBorder, RoundedCornerShape(22.dp)).padding(start = 20.dp, end = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                shown.ifEmpty { "Type a number" }, color = if (shown.isEmpty()) Palette.Muted else Palette.Text,
+                fontSize = if (shown.isEmpty()) 26.sp else 34.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                overflow = TextOverflow.StartEllipsis, modifier = Modifier.weight(1f),
+            )
+            if (state.dialed.isNotEmpty()) {
+                Box(
+                    Modifier.size(width = 64.dp, height = 60.dp).semantics { contentDescription = "Delete" }
+                        .bigTap(RoundedCornerShape(16.dp), Palette.SeeAll, onTap = { state.dialed = state.dialed.dropLast(1) }),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(Icons.AutoMirrored.Outlined.Backspace, contentDescription = null, tint = Palette.Text, modifier = Modifier.size(32.dp)) }
+            }
+        }
+        keys.chunked(3).forEach { row ->
+            Row(Modifier.fillMaxWidth().weight(1f).heightIn(max = 84.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                row.forEach { (k, sub) ->
+                    Column(
+                        Modifier.weight(1f).fillMaxHeight()
+                            .bigTap(RoundedCornerShape(20.dp), Palette.Card, border = Palette.CardBorder, onTap = { if (state.dialed.length < 20) state.dialed += k }),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        Text(k, color = Palette.Text, fontSize = 36.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold)
+                        if (sub.isNotEmpty()) Text(sub, color = Palette.Muted, fontSize = 14.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
         }
+        if (state.dialed.isNotEmpty()) CallButton("Call", Modifier.fillMaxWidth().height(80.dp), fontSize = 30) { onCall(shown, state.dialed) }
+        else Spacer(Modifier.height(80.dp))
+    }
+}
 
-        if (recent.isNotEmpty()) {
-            Heading("Recent calls")
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                recent.forEach { r -> RecentRow(r, Calls.describe(r.type, r.time, now, zone)) { onCall(r.name, r.number) } }
+@Composable
+private fun ContactsTab(
+    state: PhoneUiState,
+    contacts: List<Contact>,
+    canRead: Boolean,
+    onAllow: () -> Unit,
+    onCall: (String, String) -> Unit,
+) {
+    if (!canRead) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Note("To list your contacts here, WayneUI needs your permission.")
+            PagerButton("Allow contacts", Modifier.fillMaxWidth(), onAllow)
+        }
+        return
+    }
+    if (contacts.isEmpty()) { Note("No contacts with phone numbers yet."); return }
+    val byLetter = remember(contacts) { contacts.groupBy { Calls.letterOf(it.name) } }
+    val letter = state.letter
+    if (letter == null) {
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Heading("Tap the first letter of a name")
+            val letters = ('A'..'Z').toList() + if ('#' in byLetter) listOf('#') else emptyList()
+            letters.chunked(5).forEach { row ->
+                Row(Modifier.fillMaxWidth().weight(1f).heightIn(max = 72.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    row.forEach { c ->
+                        val has = c in byLetter
+                        Box(
+                            Modifier.weight(1f).fillMaxHeight().then(
+                                if (has) Modifier.bigTap(RoundedCornerShape(18.dp), Palette.Card, border = Palette.CardBorder, onTap = { state.letter = c; state.namesPage = 0 })
+                                else Modifier.border(2.dp, Palette.Card, RoundedCornerShape(18.dp)),
+                            ),
+                            contentAlignment = Alignment.Center,
+                        ) { Text(c.toString(), color = if (has) Palette.Text else Palette.Muted.copy(alpha = 0.45f), fontSize = 30.sp, fontWeight = FontWeight.Bold) }
+                    }
+                    repeat(5 - row.size) { Spacer(Modifier.weight(1f)) }
+                }
             }
         }
-
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = 84.dp)
-                .bigTap(RoundedCornerShape(22.dp), Palette.Card, border = CallGreen, onTap = onKeypad),
-            horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Icons.Outlined.Dialpad, contentDescription = null, tint = CallGreen, modifier = Modifier.size(34.dp))
-            Text("Dial a number", color = Palette.Text, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        return
+    }
+    val names = byLetter[letter].orEmpty()
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val per = rowsThatFit(maxHeight, 76.dp, 10.dp, reserved = 82.dp + 82.dp)
+        val pages = maxOf(1, (names.size + per - 1) / per)
+        val page = state.namesPage.coerceIn(0, pages - 1)
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(72.dp).background(CallGreen, RoundedCornerShape(20.dp)), contentAlignment = Alignment.Center) {
+                    Text(letter.toString(), color = CallInk, fontSize = 38.sp, fontWeight = FontWeight.Bold)
+                }
+                PagerButton("Pick another letter", Modifier.weight(1f)) { state.letter = null }
+            }
+            names.drop(page * per).take(per).forEach { c -> ContactRow(c) { onCall(c.name, c.number) } }
+            Pager(page, pages, "Previous names", "More names") { state.namesPage = it }
         }
     }
+}
+
+@Composable
+private fun ContactRow(c: Contact, onTap: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().height(76.dp).bigTap(RoundedCornerShape(22.dp), Palette.Card, border = Palette.CardBorder, onTap = onTap)
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Avatar(c.name, 50.dp)
+        Text(c.name, color = Palette.Text, fontSize = 26.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Icon(Icons.Outlined.Call, contentDescription = null, tint = CallGreen, modifier = Modifier.size(28.dp))
     }
 }
 

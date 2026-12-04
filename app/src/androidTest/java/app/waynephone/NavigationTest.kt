@@ -4,6 +4,7 @@ import android.media.AudioManager
 import android.provider.AlarmClock
 import android.provider.Settings
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.test.espresso.intent.Intents.intended
 import androidx.test.espresso.intent.matcher.IntentMatchers.hasAction
@@ -135,12 +136,19 @@ class NavigationTest : WayneTest() {
     }
 
     @Test
-    fun phoneTileOpensThePhonePageAndKeypad() {
+    fun phoneTileOpensThePhonePageWithTabs() {
         tap("Phone")
-        see(hasText("Dial a number") and hasClickAction(), what = "the Phone page's keypad button")
-        tap("Dial a number")
-        // The real keypad opens (or a "Couldn't open that" note if there isn't one).
-        device.wait(Until.gone(By.pkg(ctx.packageName)), 5_000)
+        for (t in listOf("Favorites", "Recent", "Keypad", "Contacts")) see(hasText(t) and hasClickAction(), what = "the $t tab")
+        // Keypad: type a number, Call asks first, Cancel comes back to the keypad.
+        tap("Keypad")
+        see("Type a number")
+        tap("5"); tap("5"); tap("5")
+        tap("Call")
+        see("Cancel")
+        tap("Cancel")
+        see(hasContentDescription("Delete"), what = "the keypad with a number typed")
+        tap("Contacts")
+        see(hasText("Tap the first letter of a name") or hasText("Allow contacts") or hasText("No contacts with phone numbers yet."), what = "the Contacts tab")
         pressHome()
         assertHome()
     }

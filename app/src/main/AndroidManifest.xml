@@ -16,6 +16,8 @@
     <!-- Phone page: "Recent calls", and ringing a favorite straight after Wayne confirms "Call Linda?". -->
     <uses-permission android:name="android.permission.READ_CALL_LOG" />
     <uses-permission android:name="android.permission.CALL_PHONE" />
+    <!-- Phone page's Contacts tab: everyone in the phone's contacts, A to Z. -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
 
     <!-- Android 11+ package visibility: see the apps the tiles open, and the default camera. -->
     <queries>
