@@ -24,6 +24,14 @@ class TimeTextTest {
         assertEquals("Nov 2", TimeText.ago(now, at(2026, 11, 2, 8), zone))
     }
 
+    @Test fun agoShort() {
+        assertEquals("5 min", TimeText.agoShort(now, now - 5 * 60_000, zone))
+        assertEquals("9:12 PM", TimeText.agoShort(now, at(2026, 11, 27, 21, 12), zone))
+        assertEquals("yesterday", TimeText.agoShort(now, at(2026, 11, 26, 15), zone))
+        assertEquals("Mon", TimeText.agoShort(now, at(2026, 11, 23, 8, 30), zone))
+        assertEquals("Nov 2", TimeText.agoShort(now, at(2026, 11, 2, 8), zone))
+    }
+
     @Test fun eventLabels() {
         assertEquals("Today 11 PM", TimeText.event(at(2026, 11, 27, 23), false, now, zone))
         assertEquals("Tomorrow 2 PM", TimeText.event(at(2026, 11, 28, 14), false, now, zone))

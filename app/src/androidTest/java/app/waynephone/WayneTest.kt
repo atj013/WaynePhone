@@ -99,6 +99,9 @@ abstract class WayneTest(
     protected val zone: ZoneId get() = ZoneId.systemDefault()
     protected val todayText: String get() = TimeText.date(System.currentTimeMillis(), zone)
 
+    /** The green Call button on a missed call (an icon on home, so matched by its description). */
+    protected val callButton: SemanticsMatcher get() = androidx.compose.ui.test.hasContentDescription("Call") and hasClickAction()
+
     protected fun exists(m: SemanticsMatcher) = compose.onAllNodes(m).fetchSemanticsNodes().isNotEmpty()
     protected fun exists(text: String) = exists(hasText(text))
 

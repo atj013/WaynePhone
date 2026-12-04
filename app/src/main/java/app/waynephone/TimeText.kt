@@ -46,6 +46,15 @@ object TimeText {
         }
     }
 
+    /** [ago] cut down to fit beside a message: the time today, else just the day ("yesterday", "Tue"). */
+    fun agoShort(now: Long, t: Long, zone: ZoneId): String {
+        val full = ago(now, t, zone)
+        val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+        val day = Instant.ofEpochMilli(t).atZone(zone).toLocalDate()
+        val days = ChronoUnit.DAYS.between(day, today)
+        return if (days in 1..6) full.substringBefore(' ') else full
+    }
+
     /** The day name for an event: Today, Tomorrow, a weekday this week, else "Dec 3". */
     fun day(d: LocalDate, today: LocalDate): String {
         val diff = ChronoUnit.DAYS.between(today, d)

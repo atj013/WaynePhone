@@ -106,7 +106,7 @@ fun HomeScreen(
     // event 98, or 50 squeezed to one line, which it is with 3+ people new.
     val hasEvent = !events.isNullOrEmpty()
     val eventLines = if (groups.size > 2) 1 else 2
-    val budget = maxHeight - 112.dp - 90.dp - 90.dp * 2 - 12.dp - 12.dp * 3 -
+    val budget = maxHeight - 112.dp - 90.dp - TILE_ROW_RESERVE * 2 - 12.dp - 12.dp * 3 -
         (if (hasEvent) (if (eventLines == 1) 50.dp else 98.dp) else 0.dp) - (if (alerts.isNotEmpty()) 70.dp else 0.dp)
     val maxRows = (budget / 74.dp).toInt().coerceIn(1, MAX_UNREAD)
     // Room left once the people are shown (no "See all" bar frees ~53 dp) goes to more events:
@@ -280,7 +280,8 @@ fun UnreadRow(now: Long, zone: ZoneId, g: UnreadGroup, onOpen: (Unread) -> Unit,
         val callAtRight = flat && canCall
         val ago = TimeText.ago(now, u.time, zone)
         // Name and time share the top line when they fit; a long name or number gets the whole
-        // line (wrapping to 2 lines if it must) and the time moves under the message.
+        // line and the time moves beside the message (on home, so every row stays 2 lines and
+        // 3 people fit, Adam 2026-12-04) or under it (See all, where the name may wrap).
         val name = cleanName(u.from)
         val nameStyle = TextStyle(fontSize = 24.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold)
         val timeStyle = TextStyle(fontSize = 18.sp)
@@ -295,7 +296,7 @@ fun UnreadRow(now: Long, zone: ZoneId, g: UnreadGroup, onOpen: (Unread) -> Unit,
                     Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             name, color = Palette.Text, style = nameStyle,
-                            maxLines = if (timeOnTop) 1 else 2, overflow = TextOverflow.Ellipsis,
+                            maxLines = if (timeOnTop || flat) 1 else 2, overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false),
                         )
                         if (g.count > 1) {
@@ -310,8 +311,11 @@ fun UnreadRow(now: Long, zone: ZoneId, g: UnreadGroup, onOpen: (Unread) -> Unit,
                     }
                     if (timeOnTop) Text(ago, color = Palette.Muted, style = timeStyle, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 12.dp))
                 }
-                Text(line, color = Palette.Soft, fontSize = 21.sp, lineHeight = 26.sp, maxLines = if (flat) 1 else 2, overflow = TextOverflow.Ellipsis)
-                if (!timeOnTop) Text(ago, color = Palette.Muted, style = timeStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (flat && !timeOnTop) Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(line, color = Palette.Soft, fontSize = 21.sp, lineHeight = 26.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Text(TimeText.agoShort(now, u.time, zone), color = Palette.Muted, style = timeStyle, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 10.dp))
+                } else Text(line, color = Palette.Soft, fontSize = 21.sp, lineHeight = 26.sp, maxLines = if (flat) 1 else 2, overflow = TextOverflow.Ellipsis)
+                if (!timeOnTop && !flat) Text(ago, color = Palette.Muted, style = timeStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (!flat && canCall) Box(Modifier.padding(top = 8.dp)) { CallBack(u, "Call back") }
             }
         }
@@ -455,6 +459,20 @@ private fun ComingUp(now: Long, zone: ZoneId, events: List<Event>, onEvent: (Eve
     }
 }
 
+/** Height kept free for each row of tiles when deciding how many people fit on home. */
+private val TILE_ROW_RESERVE = 90.dp
+
+/** A tile name that shrinks a little (down to 19 sp) rather than cut off, e.g. "Messaging" beside a count. */
+@Composable
+private fun TileLabel(text: String, color: androidx.compose.ui.graphics.Color, maxSp: Int, maxLines: Int) {
+    androidx.compose.foundation.text.BasicText(
+        text,
+        style = TextStyle(color = color, fontSize = maxSp.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, lineHeight = 31.sp),
+        maxLines = maxLines, overflow = TextOverflow.Ellipsis,
+        autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 19.sp, maxFontSize = maxSp.sp, stepSize = 1.sp),
+    )
+}
+
 @Composable
 private fun TileGrid(tiles: List<Tile>, unread: List<Unread>, onTile: (Tile) -> Unit, modifier: Modifier) {
     // Rows of a fixed, generous height sitting at the bottom of the screen (easiest to reach);
@@ -487,7 +505,7 @@ private fun TileButton(t: Tile, badge: Int, onTile: (Tile) -> Unit, modifier: Mo
             .heightIn(min = 72.dp)
             .bigTap(Round22, colors.fill, pressed = colors.border, border = colors.border) { onTile(t) },
     ) {
-        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().padding(8.dp)) {
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 8.dp)) {
             // Shorter rows (a busy home) shrink the picture, never the name, so the label always fits.
             val roomy = maxHeight >= 108.dp
             val iconSize = (maxHeight - 6.dp - 31.dp).coerceIn(26.dp, 46.dp)
@@ -496,13 +514,10 @@ private fun TileButton(t: Tile, badge: Int, onTile: (Tile) -> Unit, modifier: Mo
                 // Very busy home: small picture beside the name, one line.
                 // The count takes the picture's place, so it never covers the name.
                 Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                    if (badge > 0) CountBadge(badge, 34.dp)
+                    if (badge > 0) CountBadge(badge, 30.dp)
                     else Icon(t.icon.vector(), contentDescription = null, tint = colors.ink, modifier = Modifier.size(30.dp))
-                    Spacer(Modifier.size(8.dp))
-                    Text(
-                        t.label, color = colors.label, fontSize = 24.sp, fontWeight = FontWeight.Bold,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
+                    Spacer(Modifier.size(6.dp))
+                    TileLabel(t.label, colors.label, 24, 1)
                 }
             } else Column(
                 Modifier.fillMaxSize(),
@@ -511,11 +526,7 @@ private fun TileButton(t: Tile, badge: Int, onTile: (Tile) -> Unit, modifier: Mo
             ) {
                 Icon(t.icon.vector(), contentDescription = null, tint = colors.ink, modifier = Modifier.size(iconSize))
                 Spacer(Modifier.size(if (roomy) 6.dp else 2.dp))
-                Text(
-                    t.label, color = colors.label, fontSize = 26.sp, fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center, maxLines = if (roomy) 2 else 1, lineHeight = 31.sp,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                TileLabel(t.label, colors.label, 26, if (roomy) 2 else 1)
             }
             if (badge > 0 && !short) Box(Modifier.align(Alignment.TopEnd)) { CountBadge(badge, if (roomy) 38.dp else 30.dp) }
         }
