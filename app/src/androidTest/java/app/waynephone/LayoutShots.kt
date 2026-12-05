@@ -79,5 +79,6 @@ class LayoutShots {
     @Test fun homeTwoPeople() = shoot("home-2people", home(events, people = unread.take(2)))
     @Test fun homeNoEvent() = shoot("home-noevent", home(emptyList()))
     @Test fun homeEventAlert() = shoot("home-event-alert", home(events, listOf("Wi-Fi is off")))
+    @Test fun homeTwoAlerts() = shoot("home-two-alerts", home(events, listOf("Airplane mode is on", "Ringer is on vibrate"), emptyList()))
     @Test fun allNew() = shoot("all-new") { AllNewScreen(now, unread) {} }
 }
