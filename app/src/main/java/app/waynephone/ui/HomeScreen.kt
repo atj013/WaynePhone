@@ -46,6 +46,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import android.content.Intent
@@ -107,7 +108,7 @@ fun HomeScreen(
     val hasEvent = !events.isNullOrEmpty()
     val eventLines = if (groups.size > 2) 1 else 2
     val budget = maxHeight - 112.dp - 90.dp - TILE_ROW_RESERVE * 2 - 12.dp - 12.dp * 3 -
-        (if (hasEvent) (if (eventLines == 1) 50.dp else 98.dp) else 0.dp) - (if (alerts.isNotEmpty()) 70.dp else 0.dp)
+        (if (hasEvent) (if (eventLines == 1) 50.dp else 98.dp) else 0.dp) - alertHeight(alerts)
     val maxRows = (budget / 74.dp).toInt().coerceIn(1, MAX_UNREAD)
     // Room left once the people are shown (no "See all" bar frees ~53 dp) goes to more events:
     // "Coming up" with 2 events costs ~88 dp more than one event, with 3 ~150.
@@ -379,6 +380,12 @@ private fun appWord(pkg: String): String {
     }
 }
 
+/** Rough height of [SettingsAlert] for the home layout budget: one line ~70 dp, ~27 dp per extra line. */
+private fun alertHeight(alerts: List<String>): Dp = when {
+    alerts.isEmpty() -> 0.dp
+    else -> 70.dp + (if (alerts.first().length > 21) 27.dp else 0.dp) + (if (alerts.size > 1) 26.dp else 0.dp)
+}
+
 /** A gentle reminder that a setting has changed (ringer off, Wi-Fi off...). Tapping opens Quick Settings. */
 @Composable
 private fun SettingsAlert(alerts: List<String>, onTap: () -> Unit) {
@@ -391,12 +398,16 @@ private fun SettingsAlert(alerts: List<String>, onTap: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        // One slim line (several alerts joined), so it never squashes the tiles below.
+        // The most serious change in full (it may wrap), then "and 1 more" when there are others,
+        // rather than one joined line that gets cut off. Quick Settings shows them all.
         Icon(Icons.Outlined.Info, contentDescription = null, tint = Palette.Blue, modifier = Modifier.size(28.dp))
-        Text(
-            alerts.joinToString(", "), color = Palette.Text, fontSize = 22.sp, fontWeight = FontWeight.Bold,
-            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
-        )
+        Column(Modifier.weight(1f)) {
+            Text(
+                alerts.first(), color = Palette.Text, fontSize = 22.sp, fontWeight = FontWeight.Bold,
+                lineHeight = 27.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            )
+            if (alerts.size > 1) Text("and ${alerts.size - 1} more", color = Palette.Muted, fontSize = 20.sp, maxLines = 1)
+        }
         Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = Palette.Muted, modifier = Modifier.size(30.dp))
     }
 }
